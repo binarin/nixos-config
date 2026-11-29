@@ -29,6 +29,7 @@ in
           package = if osConfig.services.graphical-desktop.enable then pkgs.gitFull else pkgs.git;
           ignores = [
             "AGENTS.override.md"
+            ".envrc.local"
           ];
           settings = {
             column.ui = "auto";
