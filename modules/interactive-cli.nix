@@ -170,6 +170,7 @@ in
             s3cmd
             socat
             sops
+            inputs.common.packages.${pkgs.stdenv.hostPlatform.system}.ssh-ca
             ssh-to-age
             sshfs
             tcpdump
