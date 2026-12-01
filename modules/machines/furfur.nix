@@ -261,12 +261,13 @@ in
       binarin-ssh.viaMurmur = true;
 
       # Cap the user app.slice (parent of app-shitty_shit.slice and
-      # app-herdr.slice) at 70% soft / 80% hard of physical memory, leaving
-      # room for niri (session.slice) and zram. It may swap to zram.
+      # app-herdr.slice) at 70% soft / 75% hard of physical memory, leaving
+      # room for niri (session.slice), the ZFS ARC and zram's compressed pages,
+      # none of which are charged to it. It may swap to zram.
       xdg.configFile."systemd/user/app.slice.d/limits.conf".text = ''
         [Slice]
         MemoryHigh=70%
-        MemoryMax=80%
+        MemoryMax=75%
       '';
 
       programs.waybar.battery = {
