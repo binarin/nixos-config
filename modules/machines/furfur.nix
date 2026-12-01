@@ -146,14 +146,26 @@ in
 
       time.hardwareClockInLocalTime = true;
 
-      # Kept at a quarter of RAM: zram pages are not charged to the cgroup that
-      # swapped them out, so they come on top of app.slice's 80% cap.
+      # zram pages are not charged to the cgroup that swapped them out, so their
+      # compressed size comes on top of app.slice's 80% cap. Half of RAM is the
+      # uncompressed size: at the roughly 4:1 that zstd gets on this desktop's
+      # anonymous memory, a full device takes about an eighth of RAM.
       zramSwap = {
         enable = true;
         algorithm = "zstd";
-        memoryPercent = 25;
+        memoryPercent = 50;
       };
       boot.kernel.sysctl."vm.swappiness" = 180;
+
+      # Builds run in nix-daemon.service, outside the user session's slices and
+      # their caps. Heavier builds belong on the CI machines. Builds inherit the
+      # daemon's OOM score: when the whole host runs out, the kernel kills the
+      # largest build before anything in the session.
+      systemd.services.nix-daemon.serviceConfig = {
+        MemoryHigh = "12G";
+        MemoryMax = "16G";
+        OOMScoreAdjust = lib.mkForce 1000;
+      };
 
       services.displayManager = {
         defaultSession = lib.mkForce "niri-uwsm";
