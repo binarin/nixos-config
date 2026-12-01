@@ -199,11 +199,11 @@
         "zwanenzang": "zwanenzang"
       },
       "locked": {
-        "lastModified": 1796065283,
-        "narHash": "sha256-Llwn7NXNLWK5C4+IEXnf4/2obwf0yuxOwus+xNT/9w8=",
+        "lastModified": 1796114985,
+        "narHash": "sha256-Ackl8t0qnhdyhGMYUKCVxkuPN69gB48YomZxuuv0WBE=",
         "owner": "binarin",
         "repo": "swan-lake-common",
-        "rev": "efde4353d39a24a743f0a347692d12a4b814fee8",
+        "rev": "70a2554b9b444649edfacfb3394be09e380d29ac",
         "type": "github"
       },
       "original": {
@@ -2238,11 +2238,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795778401,
-        "narHash": "sha256-/hGBl7SuhOdVvCMMUygCWygeRlFRx0qUlCBNfXAd69A=",
+        "lastModified": 1796069489,
+        "narHash": "sha256-vGovXABge3QFgRsaMYek53n1QG5DDYjNiWALfC0w/6M=",
         "ref": "refs/heads/master",
-        "rev": "4ddabe8d9c6aaf7cdf202c3ce3000966cf95864b",
-        "revCount": 196,
+        "rev": "675df5cccdae10d3daff12a7c8d0f2043766e48a",
+        "revCount": 198,
         "type": "git",
         "url": "https://forgejo.lynx-lizard.ts.net/binarin/zwanenzang"
       },
