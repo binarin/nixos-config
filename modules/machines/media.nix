@@ -359,15 +359,8 @@ in
           enable = true;
           openFirewall = true;
 
-          # To use QSV
-          package = pkgs.jellyfin.override {
-            jellyfin-ffmpeg = pkgs.jellyfin-ffmpeg.override {
-              ffmpeg_7-full = pkgs.ffmpeg_7-full.override {
-                withMfx = false;
-                withVpl = true;
-              };
-            };
-          };
+          # QSV needs VPL, which jellyfin-ffmpeg has by default since it builds
+          # on ffmpeg_8-full (VPL on, MFX off).
         };
 
         services.samba.settings.Movies = smbShareStandartOptions // {
