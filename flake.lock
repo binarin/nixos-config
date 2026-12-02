@@ -193,11 +193,11 @@
         "zwanenzang": "zwanenzang"
       },
       "locked": {
-        "lastModified": 1796157503,
-        "narHash": "sha256-P7B0uZLLCluTz9Ndbs9gnMBoZQJR1q6N55kETBaUMQU=",
+        "lastModified": 1796199998,
+        "narHash": "sha256-ZB+hua2A5ONbAOG1Hfd5Yh7mRAss9MJ/g9/cwoNojug=",
         "owner": "binarin",
         "repo": "swan-lake-common",
-        "rev": "c6f068704ae27fd7233ca8a316b0537e8597bcba",
+        "rev": "4ca152a4209e73ca36dc0c09b3f832e65b38f6c4",
         "type": "github"
       },
       "original": {
@@ -814,16 +814,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1792818383,
-        "narHash": "sha256-199i7ubVSXTMl+0AAlL7cVCXSjcI+jWByMcimYjeMX0=",
+        "lastModified": 1796055395,
+        "narHash": "sha256-0BTRQYtFGxvyKefZUUyE3W5T9jJxmwbbAnSitD8KnaE=",
         "owner": "binarin",
         "repo": "home-manager",
-        "rev": "24f2190587513b9c2f73db112a17844ae912d965",
+        "rev": "3fa222aec72a1a6f1c86493c7a6438f8eb3aff41",
         "type": "github"
       },
       "original": {
         "owner": "binarin",
-        "ref": "swan-lake-current/release-26.05",
+        "ref": "swan-lake-current/release-26.11",
         "repo": "home-manager",
         "type": "github"
       }
@@ -1256,16 +1256,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795370043,
-        "narHash": "sha256-s/0jq8usZtLVOolYBwmyUmd3JsfAu7w3FU+a0dgMqSY=",
+        "lastModified": 1796009367,
+        "narHash": "sha256-gxzydX7Fzv05DYABur5VB/qZtNrj6lEris2qdD2IuaE=",
         "owner": "binarin",
         "repo": "nixpkgs",
-        "rev": "0dc498bfe49baeb18b0f9891e800b53bb2603193",
+        "rev": "8ffbc60b79e394393670d18a3c9a6b3d72aac6eb",
         "type": "github"
       },
       "original": {
         "owner": "binarin",
-        "ref": "swan-lake-current/nixos-26.05",
+        "ref": "swan-lake-current/nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -1319,11 +1319,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1793439035,
-        "narHash": "sha256-ocEjuJ1VuAJ3++oxUffll4ic1O3q57ocoD/9CSVxnTA=",
+        "lastModified": 1795897506,
+        "narHash": "sha256-8omOVUM/+vAkYC4l6/ahB3tEN8S4+nAvGnVrnP8Dw+Q=",
         "owner": "binarin",
         "repo": "nixpkgs",
-        "rev": "2341ce0afcbce7aaa3e3bb10f5ab2d442d9ec246",
+        "rev": "9de57ddbd4f8f6001f08020a2db0187e2e499888",
         "type": "github"
       },
       "original": {
