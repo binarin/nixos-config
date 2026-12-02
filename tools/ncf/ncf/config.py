@@ -3,7 +3,6 @@
 from pathlib import Path
 from typing import Optional
 
-
 # Admin keys - these are the keys that can decrypt all secrets
 ADMIN_KEYS = {
     "admin_binarin_gpg": "7668F12EF30BE2A802E1E13E6D4365C3B5E703F5",
