@@ -128,6 +128,7 @@
         ".local/share/gopass"
         ".config/gopass"
         ".config/qmk"
+        ".config/swl"
       ];
 
       systemd.user.services.ssh-agent-alt-1 = {
