@@ -42,7 +42,7 @@ let
               system-manager = pkgs.callPackage "${system-manager-src}/nix/packages/wrapper.nix" {
                 system-manager-unwrapped = pkgs.callPackage "${system-manager-src}/package.nix" { };
               };
-              userborn = userborn.packages.${pkgs.system}.default;
+              userborn = userborn.packages.${pkgs.stdenv.hostPlatform.system}.default;
             };
           };
 
@@ -55,7 +55,7 @@ let
               extraArgsModule
               "${system-manager-src}/nix/modules"
               {
-                nixpkgs.hostPlatform = pkgs.system;
+                nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
                 build = { inherit toplevel; };
               }
             ]

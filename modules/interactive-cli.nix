@@ -80,11 +80,15 @@ in
             enable = true;
             defaultCommand = "fd";
 
-            fileWidgetOptions = [ "--preview '${fzf_show_file_or_dir_preview}'" ];
-            fileWidgetCommand = "fd --type f";
+            fileWidget = {
+              options = [ "--preview '${fzf_show_file_or_dir_preview}'" ];
+              command = "fd --type f";
+            };
 
-            changeDirWidgetOptions = [ "--preview 'lsd --tree --color=always {} | head -200'" ];
-            changeDirWidgetCommand = "fd --type d";
+            changeDirWidget = {
+              options = [ "--preview 'lsd --tree --color=always {} | head -200'" ];
+              command = "fd --type d";
+            };
           };
 
           programs.helix.enable = true;
@@ -105,7 +109,7 @@ in
             '';
           };
 
-          services.ssh-agent.enable = pkgs.stdenv.isLinux;
+          services.ssh-agent.enable = pkgs.stdenv.hostPlatform.isLinux;
 
           programs.zsh = {
             shellAliases = {
@@ -260,10 +264,10 @@ in
             }
           '';
         }
-        (lib.mkIf (osConfig.services.graphical-desktop.enable && pkgs.stdenv.isLinux) {
+        (lib.mkIf (osConfig.services.graphical-desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
           home.packages = with pkgs; [ gparted ];
         })
-        (lib.mkIf pkgs.stdenv.isLinux {
+        (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
           home.packages = with pkgs; [
             btrfs-progs
             exfatprogs

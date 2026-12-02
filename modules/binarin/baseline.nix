@@ -119,6 +119,8 @@ in
 
       programs.fzf = {
         enable = true;
+        # Ctrl-R belongs to atuin.
+        historyWidget.command = "";
         tmux = {
           enableShellIntegration = true;
           shellIntegrationOptions = [ "-d 40%" ];

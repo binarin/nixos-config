@@ -125,9 +125,9 @@ in
 
         services.avahi = {
           enable = true;
-          allowInterfaces = [ "eth0" ];
-          publish.enable = true;
-          publish.addresses = true;
+          settings.server.allow-interfaces = [ "eth0" ];
+          settings.publish.disable-publishing = false;
+          settings.publish.publish-addresses = true;
           extraServiceFiles = {
             smb = ''
               <?xml version="1.0" standalone='no'?><!--*-nxml-*-->
