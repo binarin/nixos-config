@@ -114,13 +114,9 @@ in
 
         services.garage = {
           enable = true;
-          # NixOS 26.11 marks garage 1.x insecure because it is EOL. Stay on 1.x
-          # until the upgrade to 2.x, which needs its own migration.
-          package = pkgs.garage_1.overrideAttrs (old: {
-            meta = old.meta // {
-              knownVulnerabilities = [ ];
-            };
-          });
+          # The data on the running machine is still garage 1.x: migrate it
+          # before deploying this.
+          package = pkgs.garage_2;
           environmentFile = config.clan.core.vars.generators.garage-env.files.garage-env.path;
           settings = {
             metadata_dir = "/var/lib/garage/meta";
