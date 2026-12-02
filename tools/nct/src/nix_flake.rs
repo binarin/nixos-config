@@ -104,7 +104,7 @@ impl NixFlake {
     }
 
     /// Navigate a dotted attr path under the flake root (e.g.
-    /// `nixosConfigurations.xray-exit.config.networking.hostName`) and return
+    /// `nixosConfigurations.zeroclaw.config.networking.hostName`) and return
     /// the leaf as a string. Non-string leaves error; use [`attr_json`] for
     /// compound values.
     pub fn attr_str(&self, path: &str) -> Result<String> {

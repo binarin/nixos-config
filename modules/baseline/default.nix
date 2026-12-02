@@ -47,9 +47,7 @@ in
         ++ (lib.optional (specialArgs ? clan-core) self.nixosModules.clan-baseline);
 
       _module.args.self' = {
-        packages = self.packages."${pkgs.stdenv.hostPlatform.system}" // {
-          xpu-smi = pkgs.callPackage ../../packages/xpu-smi { };
-        };
+        packages = self.packages."${pkgs.stdenv.hostPlatform.system}";
       };
 
       _module.args.inputs' =

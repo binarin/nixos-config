@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(parent_dir("key.txt"), "/");
     }
 
-    /// End-to-end: build the real xray-exit cloud image, inject a fake key,
+    /// End-to-end: build the real zeroclaw cloud image, inject a fake key,
     /// and verify it lands at the right path with the right contents + perms.
     /// Ignored by default (needs nix + libguestfs-with-appliance on PATH +
     /// network for any git deps). Run via `cargo test -- --ignored`.
@@ -279,7 +279,7 @@ mod tests {
                 "build",
                 "--no-link",
                 "--print-out-paths",
-                ".#nixosConfigurations.xray-exit.config.system.build.cloudImage",
+                ".#nixosConfigurations.zeroclaw.config.system.build.cloudImage",
             ])
             .output()
             .expect("nix build");

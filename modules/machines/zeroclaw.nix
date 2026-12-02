@@ -52,7 +52,6 @@ in
         self.nixosModules.nix
         self.nixosModules.tailscale
         self.nixosModules.clan-tailscale
-        self.nixosModules.paseo
 
         inputs.home-manager.nixosModules.home-manager
       ];
@@ -132,27 +131,6 @@ in
         "herdr-mobile-tablet"
         "herdr-mobile-pixel"
       ];
-
-      # Headless paseo daemon, running as binarin so agents share his
-      # environment (PATH below comes from services.paseo.inheritUserEnvironment).
-      services.paseo = {
-        enable = true;
-        user = "binarin";
-        group = "binarin";
-        # The web UI is reached via tailscale serve on the zeroclaw name
-        # (https://zeroclaw.lynx-lizard.ts.net/), so allow that Host header
-        # past the daemon's DNS-rebinding protection.
-        hostnames = [ "zeroclaw.lynx-lizard.ts.net" ];
-        environment.PASEO_WEB_UI_ENABLED = "true";
-        # Direct tailnet access (wss on :443 via tailscale serve) is enough.
-        relay.enable = false;
-      };
-
-      # https://zeroclaw.lynx-lizard.ts.net/ -> paseo daemon (127.0.0.1:6767)
-      services.tailscale.serve = {
-        enable = true;
-        configs.paseo.target = "localhost:6767";
-      };
 
       home-manager.useGlobalPkgs = true;
       home-manager.backupCommand = lib.getExe pkgs.trash-cli;
