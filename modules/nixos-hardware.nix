@@ -11,6 +11,7 @@ in
         inputs.nixos-hardware.nixosModules.microsoft-surface-pro-intel
       ];
 
-      hardware.microsoft-surface.kernelVersion = "stable";
+      # The stable surface kernel runs ahead of what ZFS supports.
+      hardware.microsoft-surface.kernelVersion = "longterm";
     };
 }

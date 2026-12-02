@@ -67,7 +67,6 @@ in
         "github.com" = "extra-access-tokens/github.com";
       };
       system.stateVersion = "25.11";
-      hardware.microsoft-surface.kernelVersion = lib.mkForce "longterm";
       networking.hostName = "furfur";
       impermanence.enable = true;
 
