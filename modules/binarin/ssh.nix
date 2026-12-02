@@ -159,8 +159,6 @@
           // lib.optionalAttrs config.binarin-ssh.viaMurmur {
             "Match originalhost murmur" = {
               ForwardAgent = true;
-              IdentitiesOnly = true;
-              IdentityFile = "~/.ssh/id_ed25519";
               IdentityAgent = "~/.ssh/ssh-agent-alt-1.socket";
               ControlMaster = "auto";
               ControlPersist = "yes";
