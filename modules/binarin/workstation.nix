@@ -141,5 +141,25 @@
           SuccessExitStatus = 2;
         };
       };
+
+      # Holds only the murmur login certificate (swan-lake's `ssh-ca-profile
+      # murmur`); used to log in to murmur and never forwarded.
+      systemd.user.services.ssh-agent-murmur = {
+        Install.WantedBy = [ "default.target" ];
+        Unit = {
+          Description = "SSH authentication agent - murmur login";
+          Documentation = "man:ssh-agent(1)";
+        };
+        Service = {
+          ExecStart = "${lib.getExe' pkgs.openssh "ssh-agent"} -D -a %h/.ssh/ssh-agent-murmur.socket";
+          SuccessExitStatus = 2;
+        };
+      };
+
+      # Work hosts get the work agent (alt-1) only, never the default agent
+      # with the personal certificates. Elsewhere (no alt-1 there) *.k.b
+      # keeps forwarding whatever agent was forwarded in.
+      programs.ssh.settings."Match originalhost *.k.b".IdentityAgent =
+        "~/.ssh/ssh-agent-alt-1.socket";
     };
 }
