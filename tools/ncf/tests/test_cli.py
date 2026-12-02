@@ -72,15 +72,19 @@ class TestCompletionHandling:
         The fix is to call completion_init() at module import time in cli.py.
         This test verifies that importing ncf.cli registers the correct classes.
         """
-        # Import click's completion module
-        import click.shell_completion
+        # The completion registry of the click that typer uses: newer typer
+        # releases bundle their own copy as typer._click.
+        try:
+            from typer._click import shell_completion
+        except ImportError:
+            from click import shell_completion
 
         # Import ncf.cli which should call completion_init()
         import ncf.cli  # noqa: F401
 
         # Verify that typer's completion classes are registered, not click's
-        zsh_cls = click.shell_completion.get_completion_class("zsh")
-        bash_cls = click.shell_completion.get_completion_class("bash")
+        zsh_cls = shell_completion.get_completion_class("zsh")
+        bash_cls = shell_completion.get_completion_class("bash")
 
         # Typer's classes use _TYPER_COMPLETE_ARGS, click's use COMP_WORDS
         # We verify by checking the class name contains "typer"
