@@ -26,12 +26,17 @@ window#waybar {
 }
 
 #workspaces button {
-    min-width: 6em;
     font-weight: normal;
     background: {{ zenburn.bg }};
     color: {{ zenburn.fg }};
     border-radius: 5px;
     padding: 0px 0px;
+}
+
+/* the button wraps an inner box with the label packed at its start, so
+   the width goes on the label, whose text is centered within it */
+#workspaces button label {
+    min-width: 6em;
 }
 
 #workspaces button.active {
