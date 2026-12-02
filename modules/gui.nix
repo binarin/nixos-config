@@ -84,8 +84,6 @@ in
     }:
     let
 
-      texlive-combined = pkgs.texlive.combine { inherit (pkgs.texlive) scheme-full beamer ps2eps; };
-
       guiPackages = with pkgs; [
         chromium
         element-desktop
@@ -98,7 +96,7 @@ in
         mesa-demos
         openscad-unstable
         steam-run
-        texlive-combined
+        texliveFull
         usbutils.python
         v4l-utils
         vscode
