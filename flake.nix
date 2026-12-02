@@ -90,7 +90,9 @@
       };
     };
     system-manager = {
-      url = "github:numtide/system-manager/release-26.05";
+      # No release-26.11 yet; release-26.05 collides with nixpkgs 26.11's
+      # nix.nix (both declare nix.enable).
+      url = "github:numtide/system-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     treefmt-nix.url = "github:numtide/treefmt-nix";
