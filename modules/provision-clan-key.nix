@@ -42,8 +42,6 @@
             bootstrap its clan/sops secrets on first boot without needing
             an out-of-band key upload, and without racing Stage 2
             consumers (clan's decrypt units, sops, activation scripts).
-
-            Requires {option}`boot.initrd.systemd.enable`.
           '';
         };
 
@@ -81,21 +79,6 @@
       };
 
       config = lib.mkIf cfg.enable {
-        # We need a systemd-managed initrd to get initrd.target / sysroot.mount
-        # and a sane unit graph. Stage 1 only.
-        boot.initrd.systemd.enable = true;
-
-        assertions = [
-          {
-            assertion = config.boot.initrd.systemd.enable;
-            message = ''
-              boot.initrd.provisionClanKey requires boot.initrd.systemd.enable.
-              The unit depends on initrd.target / sysroot.mount ordering, which
-              only exists with a systemd-managed initrd.
-            '';
-          }
-        ];
-
         boot.initrd.systemd.storePaths = with pkgs; [
           util-linux # mount, umount, findmnt
           coreutils # mkdir, chmod, etc.

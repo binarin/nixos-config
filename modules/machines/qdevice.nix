@@ -82,7 +82,6 @@ in
 
         boot.initrd.availableKernelModules = [ "igc" ]; # network card, to be able to
 
-        boot.initrd.systemd.enable = true;
         boot.initrd.systemd.network.enable = true;
 
         swanLake.sshTrust.accounts.root.extraPrincipals = [ "qdevice" ];

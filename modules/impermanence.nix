@@ -163,7 +163,6 @@
               config.fileSystems ? "/" && config.fileSystems."/".fsType == "zfs" && config.fileSystems."/".enable
             )
             {
-              boot.initrd.systemd.enable = true;
               boot.initrd.systemd.services.impermanence-reset = {
                 description = "reset root filesystem";
                 wantedBy = [ "initrd.target" ];
@@ -190,7 +189,6 @@
               && config.fileSystems."/".enable
             )
             {
-              boot.initrd.systemd.enable = true;
               boot.initrd.systemd.services.impermanence-root-rollback = {
                 description = "Rollback root btrfs subvolume to a pristine state";
                 wantedBy = [

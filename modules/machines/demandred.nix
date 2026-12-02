@@ -55,7 +55,6 @@ in
         nixos-config.export-metrics.enable = false;
         system.stateVersion = "25.11";
 
-        boot.initrd.systemd.enable = true;
         boot.loader.systemd-boot.enable = true;
         boot.loader.efi.canTouchEfiVariables = true;
 

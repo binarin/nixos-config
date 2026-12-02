@@ -33,7 +33,6 @@
           "${inputs.system-manager}/nix/modules/upstream/nixpkgs/security/sudo.nix"
           "${inputs.system-manager}/nix/modules/upstream/nixpkgs/userborn.nix"
           "${inputs.system-manager}/nix/modules/upstream/nixpkgs/users-groups.nix"
-          "${inputs.system-manager}/nix/modules/upstream/sops-nix.nix"
           "${inputs.system-manager}/nix/modules/upstream/nixpkgs/openssh.nix"
         ]
         ++ map (path: nixosModulesPath + path) [
@@ -43,6 +42,10 @@
           "/security/sudo.nix"
           "/security/wrappers/"
           "/config/nix.nix"
+          "/config/nix-channel.nix"
+          "/config/nix-flakes.nix"
+          "/config/nix-remote-build.nix"
+          "/misc/nixpkgs-flake.nix"
           "/services/system/userborn.nix"
           "/system/build.nix"
         ];
@@ -67,6 +70,42 @@
         fonts.fontconfig.enable = lib.mkOption {
           type = lib.types.bool;
           default = false;
+        };
+
+        # The stubs below follow system-manager's upstream/nixpkgs/default.nix,
+        # which is disabled above.
+
+        # nix-channel.nix registers pre-switch checks, which system-manager
+        # does not run.
+        system.preSwitchChecks = lib.mkOption {
+          type = lib.types.attrsOf lib.types.raw;
+          default = { };
+        };
+
+        nix.channel.enable = lib.mkOption {
+          internal = true;
+        };
+
+        # The activation scripts that sops-nix's module sets. Secrets come from
+        # systemModules.sops instead, so system-manager's sops-nix.nix, which
+        # switches sops-nix to systemd activation, is not imported.
+        system.activationScripts.generate-age-key = lib.mkOption {
+          type = lib.types.raw;
+          default = "";
+        };
+        system.activationScripts.setupSecrets = lib.mkOption {
+          type = lib.types.raw;
+          default = "";
+        };
+        system.activationScripts.setupSecretsForUsers = lib.mkOption {
+          type = lib.types.raw;
+          default = "";
+        };
+
+        # Set by config/nix.nix; there is no display manager module here.
+        services.displayManager.hiddenUsers = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
         };
 
         i18n.glibcLocales = lib.mkOption {
