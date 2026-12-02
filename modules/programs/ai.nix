@@ -40,6 +40,15 @@
           source = "files/pi-agent/keybindings.json";
           fallback = self.lib.self.file "pi-agent/keybindings.json";
         };
+        # pi-subagents: timeoutMs is the run deadline when a launch sets none
+        # (4 h instead of the 30 min default). control.activeNoticeAfterMs is how
+        # long a tool such as bash may stay open before the child raises an
+        # attention notice (30 min instead of 4 min).
+        ".pi/agent/extensions/subagent/config.json" = {
+          checkout = "nixos-config";
+          source = "files/pi-agent/extensions/subagent/config.json";
+          fallback = self.lib.self.file "pi-agent/extensions/subagent/config.json";
+        };
       };
 
       home.sessionVariables = {

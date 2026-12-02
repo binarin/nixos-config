@@ -1,0 +1,6 @@
+{
+  "timeoutMs": 14400000,
+  "control": {
+    "activeNoticeAfterMs": 1800000
+  }
+}
