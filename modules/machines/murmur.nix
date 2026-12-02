@@ -170,6 +170,7 @@ in
         home-manager.backupFileExtension = "backup";
         home-manager.sharedModules = [
           inputs.common.homeModules.local-checkout-links
+          inputs.common.homeModules.osc-copy
           self.homeModules.home-misc
         ];
         home-manager.extraSpecialArgs = {
