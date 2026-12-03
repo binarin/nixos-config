@@ -56,7 +56,7 @@ output "Invalid Vendor Codename - RTK Display demoset-1" {
   // 5120x2160
   // scale: 1.25 -> 4096x1728
   scale 1.25
-  position x=-960 y=0
+  position x=-800 y=0
   focus-at-startup
 
   layout {
@@ -80,9 +80,9 @@ output "Invalid Vendor Codename - RTK Display demoset-1" {
 
 output "Unknown Unknown Unknown" {
   // 3840x2160
-  // scale: 2 -> 1920x1080
-  scale 2
-  position x=-592 y=1728
+  // scale: 2.4 -> 1600x900
+  scale 2.4
+  position x=-272 y=1728
 }
 
 output "AU Optronics 0xF99A Unknown" {
