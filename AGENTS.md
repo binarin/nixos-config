@@ -14,11 +14,16 @@ General
   nixos/home-manager/system-manager modules.
 
 - `flake.nix` is hand-maintained: edit input declarations there directly.
-  Nine shared dependencies follow `common/<name>`.
-  Changes to this repo and its shared inputs are made in `swl` workspaces:
-  rules in the swan-lake tracker's AGENTS.md, details in swan-lake-common's
-  tools/swl/README.md. Never re-pin `common`, or the inputs that follow it,
-  by hand.
+  Nine shared dependencies follow `common/<name>`. Never re-pin `common`,
+  or the inputs that follow it, by hand.
+
+Changes with swl
+================
+
+Before changing swan-lake, swan-lake-common or nixos-config, run
+`swl agent-hooks show-document overview` and follow it; planning and
+ticket-only work does not need it. Never make worktrees by hand, edit
+`flake.lock`, push master or `swan-lake-current`, or land, merge or promote.
 
 Emacs
 =====
