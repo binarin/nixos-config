@@ -226,6 +226,10 @@ in
           enable = true;
           declarativePlugins = with pkgs.grafanaPlugins; [ victoriametrics-metrics-datasource ];
           settings = {
+            # On every interface, not the module's default 127.0.0.1: swan-lake's
+            # Gatus probes http://192.168.2.2:3000/api/health from the LAN. The
+            # tailscale serve proxy still reaches it on 127.0.0.1.
+            server.http_addr = "0.0.0.0";
             plugins = {
               # allow_loading_unsigned_plugins = "victoriametrics-datasource";
             };
