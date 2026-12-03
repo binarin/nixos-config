@@ -313,6 +313,71 @@ in
 
       programs.zsh.dotDir = "${config.xdg.configHome}/zsh";
 
+      # Output positions and scales per desk. Per-output layout settings stay
+      # in niri's dynamic-outputs.kdl.
+      services.kanshi =
+        let
+          laptop = "AU Optronics 0xF99A Unknown";
+          philips = "Philips Consumer Electronics Company PHL 346B1C";
+          p2422h = "Dell Inc. DELL P2422H JMDHWW3";
+          placeWorkspaces = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-place-workspaces;
+        in
+        {
+          enable = true;
+          settings = [
+            {
+              profile.name = "laptop";
+              profile.outputs = [
+                {
+                  criteria = laptop;
+                  scale = 1.25;
+                  position = "0,0";
+                }
+              ];
+              profile.exec = [ "${placeWorkspaces} ${lib.escapeShellArgs [ "--primary" laptop ]}" ];
+            }
+            {
+              profile.name = "philips";
+              profile.outputs = [
+                {
+                  criteria = philips;
+                  scale = 1.0;
+                  position = "0,0";
+                }
+                {
+                  criteria = laptop;
+                  scale = 1.25;
+                  position = "952,1440";
+                }
+              ];
+              profile.exec = [
+                "${placeWorkspaces} ${
+                  lib.escapeShellArgs [
+                    "--primary"
+                    philips
+                    "--laptop"
+                    laptop
+                  ]
+                }"
+              ];
+            }
+            {
+              # When the P2422H is connected it is the only output in use,
+              # whatever else is connected and whether the lid is open.
+              # `...output` (any number of outputs) has no settings option.
+              include = toString (
+                pkgs.writeText "kanshi-p2422h" ''
+                  profile p2422h {
+                    output "${p2422h}" enable scale 1 position 0,0
+                    ...output * disable
+                    exec ${placeWorkspaces} ${lib.escapeShellArgs [ "--primary" p2422h ]}
+                  }
+                ''
+              );
+            }
+          ];
+        };
+
       # Ubuntu's desktop notifier otherwise spawns check-new-release-gtk repeatedly.
       xdg.autostart.override."update-notifier" = {
         hidden = true;
