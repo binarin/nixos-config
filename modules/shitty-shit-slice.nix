@@ -14,6 +14,19 @@ in
       text = selfLib.read "bin/shitty-shit-run";
     };
 
+    shitty-shit-kill-tabs = final.writeShellApplication {
+      name = "shitty-shit-kill-tabs";
+      runtimeInputs = [
+        final.coreutils # cat, cut, id, readlink, sleep, sort, tr
+        final.findutils # find
+        final.fzf
+        final.gawk
+        final.gnused
+        final.procps # ps
+      ];
+      text = selfLib.read "bin/shitty-shit-kill-tabs";
+    };
+
     wrapShittyShit =
       pkg:
       {
@@ -76,7 +89,12 @@ in
   };
 
   flake.homeModules.shitty-shit-slice =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       key = "nixos-config.modules.home.shitty-shit-slice";
 
@@ -84,6 +102,10 @@ in
         lib.mkEnableOption "app-shitty_shit.slice (memory-capped Slack + Chrome)";
 
       config = lib.mkIf config.programs.shitty-shit-slice.enable {
+        # pkgs is the NixOS pkgs (home-manager.useGlobalPkgs), which carries
+        # the shitty-shit-launcher overlay.
+        home.packages = [ pkgs.shitty-shit-kill-tabs ];
+
         # Named app-shitty_shit.slice so systemd nests it under the user
         # app.slice (hierarchy is derived from the dash-delimited unit name).
         xdg.configFile."systemd/user/app-shitty_shit.slice".text = ''

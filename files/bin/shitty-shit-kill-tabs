@@ -1,0 +1,194 @@
+# shellcheck shell=bash
+
+# Unblock Chrome in app-shitty_shit.slice when the slice sits at MemoryHigh and
+# Chrome is throttled into unresponsiveness: pick renderer processes in fzf
+# (largest memory first) and kill them. Their tabs show "Aw, Snap!"; the
+# browser and the other tabs survive.
+
+prog=shitty-shit-kill-tabs
+
+usage() {
+  cat <<EOF
+Usage: $prog [--list]
+
+Lists Chrome renderer processes (--type=renderer) of app-shitty_shit.slice,
+largest memory first, in fzf. TAB selects several, Enter kills the selection
+(SIGTERM, then SIGKILL for those still alive after ~3s), Esc aborts.
+
+  --list    print the table and exit without killing anything
+
+SHITTY_SHIT_SLICE_CGROUP overrides the slice's cgroup directory (testing).
+EOF
+}
+
+list_only=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--list) list_only=1 ;;
+  1:-h | 1:--help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 64
+    ;;
+esac
+
+cgroup_root=/sys/fs/cgroup
+uid=$(id -u)
+slice_dir="${SHITTY_SHIT_SLICE_CGROUP:-$cgroup_root/user.slice/user-$uid.slice/user@$uid.service/app.slice/app-shitty_shit.slice}"
+slice_dir="${slice_dir%/}"
+# The slice as it appears in /proc/PID/cgroup ("0::<path>").
+slice_cgroup="${slice_dir#"$cgroup_root"}"
+
+if [ ! -d "$slice_dir" ]; then
+  echo "$prog: no cgroup $slice_dir (nothing running in app-shitty_shit.slice?)" >&2
+  exit 1
+fi
+
+# True if PID is a Chrome renderer inside the slice (or any cgroup below it).
+# Never matches the browser main, GPU, utility, zygote or crashpad processes,
+# nor Slack's (Electron) renderers in the same slice.
+is_slice_chrome_renderer() {
+  local pid=$1 cgroup exe cmdline
+  cgroup=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null) || return 1
+  [[ $cgroup == "$slice_cgroup" || $cgroup == "$slice_cgroup"/* ]] || return 1
+  exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || return 1
+  exe=${exe% (deleted)}
+  [[ ${exe##*/} == chrome ]] || return 1
+  # Chrome rewrites its argv into one space-separated string, so accept both
+  # NUL- and space-separated cmdlines.
+  cmdline=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null) || return 1
+  [[ " $cmdline " == *" --type=renderer "* ]]
+}
+
+is_extension_process() {
+  local cmdline
+  cmdline=$(tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null) || return 1
+  [[ " $cmdline " == *" --extension-process "* ]]
+}
+
+# Prints "<kB> <PSS|RSS>": PSS from smaps_rollup, RSS when that is unreadable.
+memory_kb() {
+  local kb
+  kb=$(awk '$1 == "Pss:" { print $2; exit }' "/proc/$1/smaps_rollup" 2>/dev/null) || kb=
+  if [ -n "$kb" ]; then
+    echo "$kb PSS"
+    return
+  fi
+  kb=$(awk '$1 == "VmRSS:" { print $2; exit }' "/proc/$1/status" 2>/dev/null) || kb=
+  [ -n "$kb" ] && echo "$kb RSS"
+}
+
+# Field 22 of /proc/PID/stat; together with the PID it identifies a process.
+start_time() {
+  local stat
+  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+  # comm (field 2) may contain spaces; fields after the last ')' start at 3.
+  stat=${stat##*) }
+  awk '{ print $20 }' <<<"$stat"
+}
+
+gib() {
+  case "$1" in
+    max) echo max ;;
+    *) awk -v b="$1" 'BEGIN { printf "%.1f GiB", b / 1073741824 }' ;;
+  esac
+}
+
+slice_memory="slice memory $(gib "$(cat "$slice_dir/memory.current")") / high $(gib "$(cat "$slice_dir/memory.high")") / max $(gib "$(cat "$slice_dir/memory.max")")"
+
+renderers=()
+while read -r pid; do
+  if is_slice_chrome_renderer "$pid"; then
+    renderers+=("$pid")
+  fi
+done < <(find "$slice_dir" -name cgroup.procs -exec cat {} + 2>/dev/null | sort -un)
+
+if [ "${#renderers[@]}" -eq 0 ]; then
+  echo "$prog: no Chrome renderers in $slice_dir ($slice_memory)" >&2
+  exit 0
+fi
+
+# %CPU is ps's lifetime average; AGE is elapsed time since the process started.
+declare -A cpu age
+while read -r pid pcpu etime; do
+  cpu[$pid]=$pcpu
+  age[$pid]=$etime
+done < <(ps -o pid=,pcpu=,etime= -p "$(
+  IFS=,
+  echo "${renderers[*]}"
+)")
+
+title=$(printf '%8s  %13s  %5s  %11s  %s' PID MEMORY %CPU AGE KIND)
+rows=()
+for pid in "${renderers[@]}"; do
+  [ -n "${age[$pid]:-}" ] || continue # exited since the scan
+  read -r kb kind < <(memory_kb "$pid") || continue
+  process_kind=tab
+  is_extension_process "$pid" && process_kind=extension
+  rows+=("$(printf '%s\t%8s  %9s %s  %5s  %11s  %s' "$kb" "$pid" \
+    "$(awk -v kb="$kb" 'BEGIN { printf "%.0f MiB", kb / 1024 }')" "$kind" \
+    "${cpu[$pid]}" "${age[$pid]}" "$process_kind")")
+done
+mapfile -t rows < <(printf '%s\n' "${rows[@]}" | sort -t$'\t' -k1,1nr | cut -f2-)
+
+if [ "$list_only" -eq 1 ]; then
+  echo "$slice_memory"
+  printf '%s\n' "$title" "${rows[@]}"
+  exit 0
+fi
+
+header="$slice_memory
+TAB: select  Enter: kill selected (TERM, then KILL)  Esc: abort
+KIND=extension rows are extensions, not tabs"
+selected=$(printf '%s\n' "$title" "${rows[@]}" |
+  fzf --multi --no-sort --layout=reverse --header-lines=1 \
+    --header="$header" --prompt='kill renderers> ') || {
+  echo "$prog: nothing killed" >&2
+  exit 0
+}
+
+# Re-check every selected PID right before killing: it may have exited and
+# the PID been reused while the picker was open.
+targets=()
+declare -A started
+while read -r pid _; do
+  [ -n "$pid" ] || continue
+  if is_slice_chrome_renderer "$pid" && started[$pid]=$(start_time "$pid"); then
+    targets+=("$pid")
+  else
+    echo "$prog: skipping $pid: no longer a Chrome renderer in the slice" >&2
+  fi
+done <<<"$selected"
+
+[ "${#targets[@]}" -gt 0 ] || exit 0
+
+still_alive() {
+  is_slice_chrome_renderer "$1" && [ "$(start_time "$1")" = "${started[$1]}" ]
+}
+
+for pid in "${targets[@]}"; do
+  if kill -TERM "$pid" 2>/dev/null; then
+    echo "$prog: sent TERM to $pid"
+  fi
+done
+
+alive=("${targets[@]}")
+for ((tick = 0; tick < 30 && ${#alive[@]} > 0; tick++)); do
+  sleep 0.1
+  remaining=()
+  for pid in "${alive[@]}"; do
+    if still_alive "$pid"; then
+      remaining+=("$pid")
+    fi
+  done
+  alive=("${remaining[@]}")
+done
+
+for pid in "${alive[@]}"; do
+  if kill -KILL "$pid" 2>/dev/null; then
+    echo "$prog: $pid survived TERM, sent KILL"
+  fi
+done
