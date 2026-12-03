@@ -54,6 +54,9 @@ let
       (lib.optionalAttrs (info ? "searchdomain") {
         inherit (info) searchdomain;
       })
+      (lib.optionalAttrs (info ? "domain") {
+        inherit (info) domain;
+      })
       (lib.optionalAttrs (ipam != null) {
         hosts =
           with lib;

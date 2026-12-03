@@ -1,11 +1,15 @@
 {
   self,
+  inputs,
   config,
   lib,
   ...
 }:
 let
   flakeConfig = config;
+  inherit (inputs.common.lib) sshTrust;
+
+  tailnetDomain = "lynx-lizard.ts.net";
 
   # Read secrets directory to find machines with SSH host keys
   secretsDir = "${self}/secrets";
@@ -100,7 +104,7 @@ let
       baseNames = [
         hostname
         "${hostname}.localdomain"
-        "${hostname}.lynx-lizard.ts.net"
+        "${hostname}.${tailnetDomain}"
       ];
       ipAddresses = getHostIps hostname;
       localNames =
@@ -144,10 +148,25 @@ in
 
       imports = [
         self.nixosModules.inventory
+        inputs.common.modules.nixos.ssh-host-trust
       ];
 
       config = {
         programs.ssh.knownHosts = mkKnownHosts config.networking.hostName;
+
+        # swan-lake's hosts live on the home network and the tailnet.
+        swanLake.sshHostTrust = {
+          enable = true;
+          hostPatterns =
+            sshTrust.networkHostPatterns {
+              inherit (flakeConfig.inventory.networks.home) domain network prefix;
+            }
+            ++ sshTrust.networkHostPatterns { domain = tailnetDomain; };
+          # swan-lake's revocations (its inventory/ssh-revoked-host-keys.toml)
+          # are not visible to nixos-config: copy each one here by hand when
+          # it is added there.
+          revokedKeys = [ ];
+        };
       };
     };
 }
