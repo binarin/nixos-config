@@ -23,9 +23,7 @@ output "Philips Consumer Electronics Company PHL 346B1C" {
 }
 
 output "Dell Inc. DELL U4025QW J7Q6FP3" {
-  // 5120x2160
-  // scale: 1.25 -> 4096x1728
-  position x=0 y=0
+  // Position and scale: kanshi, in modules/machines/furfur.nix.
   focus-at-startup
 
   layout {
@@ -49,14 +47,9 @@ output "Dell Inc. DELL U4025QW J7Q6FP3" {
 }
 
 // The Dell U4025QW connected through the RTK Thunderbolt dock, which
-// replaces its name. Placed on top, with the DP-1 monitor below it on the
-// left and the laptop on the right. The laptop panel keeps its position
-// from the Dell setup, so the other two are placed around it.
+// replaces its name.
 output "Invalid Vendor Codename - RTK Display demoset-1" {
-  // 5120x2160
-  // scale: 1.25 -> 4096x1728
-  scale 1.25
-  position x=-800 y=0
+  // Position and scale: kanshi, in modules/machines/furfur.nix.
   focus-at-startup
 
   layout {
@@ -76,13 +69,6 @@ output "Invalid Vendor Codename - RTK Display demoset-1" {
 
     default-column-width { proportion 0.33; }
   }
-}
-
-output "Unknown Unknown Unknown" {
-  // 3840x2160
-  // scale: 2.4 -> 1600x900
-  scale 2.4
-  position x=-272 y=1728
 }
 
 output "AU Optronics 0xF99A Unknown" {
@@ -120,9 +106,7 @@ output "AU Optronics 0xF99A Unknown" {
 }
 
 output "LG Display 0x06B1 0x002127A1" {
-  // 2880x1920
-  // scale: 2 -> 1440x960
-  position x=1328 y=1728
+  // Position and scale: kanshi, in modules/machines/furfur.nix.
 
   layout {
     gaps 6

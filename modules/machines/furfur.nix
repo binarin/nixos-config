@@ -204,7 +204,26 @@ in
     };
 
   flake.homeModules.furfur-binarin =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      laptop = "LG Display 0x06B1 0x002127A1";
+      dell = "Dell Inc. DELL U4025QW J7Q6FP3";
+      # The Dell behind the Thunderbolt dock, which replaces its name.
+      dellDocked = "Invalid Vendor Codename - RTK Display demoset-1";
+      portable = "Unknown Unknown Unknown";
+
+      placeWorkspaces =
+        args:
+        lib.concatStringsSep " " (
+          [ (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-place-workspaces) ]
+          ++ lib.mapAttrsToList (k: v: "--${k} ${lib.escapeShellArg v}") args
+        );
+    in
     {
       key = "nixos-config.modules.home.furfur-binarin";
 
@@ -273,6 +292,75 @@ in
       programs.waybar.battery = {
         enable = true;
         name = "BAT1";
+      };
+
+      # Output positions and scales per desk. Per-output layout settings stay
+      # in niri's dynamic-outputs.kdl.
+      services.kanshi = {
+        enable = true;
+        settings = [
+          {
+            profile.name = "laptop";
+            profile.outputs = [
+              {
+                criteria = laptop;
+                scale = 2.0;
+                position = "0,0";
+              }
+            ];
+            profile.exec = [ (placeWorkspaces { primary = laptop; }) ];
+          }
+          {
+            profile.name = "dell";
+            profile.outputs = [
+              {
+                criteria = dell;
+                scale = 1.25;
+                position = "0,0";
+              }
+              {
+                criteria = laptop;
+                scale = 2.0;
+                position = "1328,1728";
+              }
+            ];
+            profile.exec = [
+              (placeWorkspaces {
+                primary = dell;
+                laptop = laptop;
+              })
+            ];
+          }
+          {
+            # Dell on top, the portable monitor below it on the left, the
+            # laptop on the right.
+            profile.name = "dock";
+            profile.outputs = [
+              {
+                criteria = dellDocked;
+                scale = 1.25;
+                position = "0,0";
+              }
+              {
+                criteria = portable;
+                scale = 2.4;
+                position = "528,1728";
+              }
+              {
+                criteria = laptop;
+                scale = 2.0;
+                position = "2128,1728";
+              }
+            ];
+            profile.exec = [
+              (placeWorkspaces {
+                primary = dellDocked;
+                laptop = laptop;
+                third = portable;
+              })
+            ];
+          }
+        ];
       };
     };
 
