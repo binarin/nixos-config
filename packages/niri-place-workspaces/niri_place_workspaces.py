@@ -13,6 +13,11 @@ itself moved when an output went away.
 
 Outputs are given as connector names (eDP-1) or as "make model serial"
 descriptions, the ones kanshi matches on.
+
+With --watch it instead follows niri's event stream: when niri reloads its
+config it re-applies its output settings, undoing kanshi's, so if the
+outputs no longer match what they were after the last placement this runs
+`kanshictl reload`.
 """
 
 import argparse
@@ -180,7 +185,42 @@ def save_state(state):
     tmp.replace(path)
 
 
+def geometry(outputs):
+    return {
+        conn: [o["logical"][k] for k in ("x", "y", "width", "height", "scale")]
+        for conn, o in outputs.items()
+        if o.get("logical")
+    }
+
+
+def watch():
+    proc = subprocess.Popen(
+        [NIRI, "msg", "-j", "event-stream"], stdout=subprocess.PIPE, text=True
+    )
+    initial = True
+    for line in proc.stdout:
+        event = json.loads(line)
+        if "ConfigLoaded" not in event:
+            continue
+        # The stream starts with the current state, not a reload.
+        if initial:
+            initial = False
+            continue
+        if event["ConfigLoaded"].get("failed"):
+            continue
+        time.sleep(0.5)
+        expected = load_state().get("outputs")
+        if expected and geometry(niri_json("outputs")) != expected:
+            print("outputs changed by a config reload, reapplying kanshi", flush=True)
+            subprocess.run(["kanshictl", "reload"])
+    sys.exit(proc.wait())
+
+
 def main():
+    if sys.argv[1:] == ["--watch"]:
+        watch()
+        return
+
     parser = argparse.ArgumentParser(prog="niri-place-workspaces")
     parser.add_argument("--primary", required=True)
     parser.add_argument("--laptop")
@@ -285,6 +325,7 @@ def main():
         niri_action("set-window-width", "--id", str(win_id), f"{p * 100:.3f}%")
 
     state["workspaces"] = {ws["name"]: width(target(ws["name"])) for ws in named}
+    state["outputs"] = geometry(outputs)
     alive = {str(win["id"]) for win in windows}
     state["windows"] = {k: v for k, v in state["windows"].items() if k in alive}
     save_state(state)

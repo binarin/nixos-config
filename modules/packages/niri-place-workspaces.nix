@@ -17,7 +17,10 @@ in
         paths = [ script ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
-          wrapProgram $out/bin/niri-place-workspaces --prefix PATH : ${lib.makeBinPath [ pkgs.niri ]}
+          wrapProgram $out/bin/niri-place-workspaces --prefix PATH : ${lib.makeBinPath [
+              pkgs.niri
+              pkgs.kanshi
+            ]}
         '';
         meta.mainProgram = "niri-place-workspaces";
       };

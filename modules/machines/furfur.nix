@@ -225,6 +225,7 @@ in
       imports = [
         inputs.common.homeModules.herdr-app
         inputs.common.homeModules.swl
+        self.homeModules.niri-kanshi
       ];
 
       programs.herdr-app.instances = {
@@ -292,7 +293,6 @@ in
       # Output positions and scales per desk. Per-output layout settings stay
       # in niri's dynamic-outputs.kdl.
       services.kanshi = {
-        enable = true;
         settings = [
           {
             profile.name = "laptop";

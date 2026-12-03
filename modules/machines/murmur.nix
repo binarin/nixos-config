@@ -230,6 +230,7 @@ in
         self.homeModules.foot
         self.homeModules.firefox
         self.homeModules.niri
+        self.homeModules.niri-kanshi
         self.homeModules.direnv
         self.homeModules.xdg-autostart
         self.homeModules.binarin-baseline
@@ -323,7 +324,6 @@ in
           placeWorkspaces = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-place-workspaces;
         in
         {
-          enable = true;
           settings = [
             {
               profile.name = "laptop";
