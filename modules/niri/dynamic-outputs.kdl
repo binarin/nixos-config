@@ -47,6 +47,25 @@ output "Dell Inc. DELL U4025QW J7Q6FP3" {
   }
 
 }
+
+// RTK ultrawide on top, the DP-1 monitor below it on the left, the laptop
+// on the right. The laptop panel keeps its position from the Dell setup,
+// so the other two are placed around it.
+output "Invalid Vendor Codename - RTK Display demoset-1" {
+  // 5120x2160
+  // scale: 2 -> 2560x1080
+  scale 2
+  position x=-192 y=648
+  focus-at-startup
+}
+
+output "Unknown Unknown Unknown" {
+  // 3840x2160
+  // scale: 2 -> 1920x1080
+  scale 2
+  position x=-592 y=1728
+}
+
 output "AU Optronics 0xF99A Unknown" {
   // Logical size: 1536x960
   // Scale: 1.25
