@@ -131,6 +131,13 @@
               }
             fi
 
+            # A dangling link makes pi fall back to the repo's AGENTS.md without a word.
+            local agents_override=/usr/local/git_tree/bk-tracker/.agent-context/workflow-injector.md
+            if [[ ! -f "$agents_override" ]]; then
+              echo >&2 "warning: $agents_override is missing, AGENTS.override.md will be a dangling link"
+            fi
+            ln -sfn "$agents_override" "$wt_dir/AGENTS.override.md"
+
             cd "$wt_dir"
           }
 
