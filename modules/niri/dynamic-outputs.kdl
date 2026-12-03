@@ -48,10 +48,10 @@ output "Dell Inc. DELL U4025QW J7Q6FP3" {
 
 }
 
-// The Dell U4025QW, when it reports a broken EDID. Placed on top, with the
-// DP-1 monitor below it on the left and the laptop on the right. The laptop
-// panel keeps its position from the Dell setup, so the other two are placed
-// around it.
+// The Dell U4025QW connected through the RTK Thunderbolt dock, which
+// replaces its name. Placed on top, with the DP-1 monitor below it on the
+// left and the laptop on the right. The laptop panel keeps its position
+// from the Dell setup, so the other two are placed around it.
 output "Invalid Vendor Codename - RTK Display demoset-1" {
   // 5120x2160
   // scale: 1.25 -> 4096x1728
