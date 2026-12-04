@@ -609,16 +609,20 @@ binds {
   //
   // For example, with 2 workspaces + 1 empty, indices 3, 4, 5 and so on
   // will all refer to the 3rd workspace.
-  Mod+1 { focus-workspace "terminal"; }
-  Mod+2 { focus-workspace "emacs"; }
-  Mod+3 { focus-workspace "misc"; }
-  Mod+4 { focus-workspace "browser"; }
-  Mod+5 { focus-workspace "comms"; }
-  Mod+6 { focus-workspace "aux-6"; }
-  Mod+7 { focus-workspace "aux-7"; }
-  Mod+8 { focus-workspace "aux-8"; }
-  Mod+9 { focus-workspace "aux-9"; }
-  Mod+0 { focus-workspace "aux-0"; }
+  //
+  // niri-desk first moves the workspace to its screen: slots 1-5 to the
+  // main screen, 6-0 to an extra one. Plain focus-workspace while niri-desk
+  // is not installed.
+  Mod+1 { spawn-sh "niri-desk focus 1 || niri msg action focus-workspace terminal"; }
+  Mod+2 { spawn-sh "niri-desk focus 2 || niri msg action focus-workspace emacs"; }
+  Mod+3 { spawn-sh "niri-desk focus 3 || niri msg action focus-workspace misc"; }
+  Mod+4 { spawn-sh "niri-desk focus 4 || niri msg action focus-workspace browser"; }
+  Mod+5 { spawn-sh "niri-desk focus 5 || niri msg action focus-workspace comms"; }
+  Mod+6 { spawn-sh "niri-desk focus 6 || niri msg action focus-workspace aux-6"; }
+  Mod+7 { spawn-sh "niri-desk focus 7 || niri msg action focus-workspace aux-7"; }
+  Mod+8 { spawn-sh "niri-desk focus 8 || niri msg action focus-workspace aux-8"; }
+  Mod+9 { spawn-sh "niri-desk focus 9 || niri msg action focus-workspace aux-9"; }
+  Mod+0 { spawn-sh "niri-desk focus 0 || niri msg action focus-workspace aux-0"; }
   Mod+Ctrl+1 { move-column-to-workspace "terminal"; }
   Mod+Ctrl+2 { move-column-to-workspace "emacs"; }
   Mod+Ctrl+3 { move-column-to-workspace "misc"; }

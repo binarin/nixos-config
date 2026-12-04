@@ -217,7 +217,7 @@ in
       dellDocked = "Invalid Vendor Codename - RTK Display demoset-1";
       portable = "Unknown Unknown Unknown";
 
-      placeWorkspaces = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-place-workspaces;
+      niriDesk = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-desk;
     in
     {
       key = "nixos-config.modules.home.furfur-binarin";
@@ -303,7 +303,7 @@ in
                 position = "0,0";
               }
             ];
-            profile.exec = [ "${placeWorkspaces} ${lib.escapeShellArgs [ "--primary" laptop ]}" ];
+            profile.exec = [ "${niriDesk} desk ${lib.escapeShellArgs [ "--main" laptop ]}" ];
           }
           {
             profile.name = "dell";
@@ -320,9 +320,9 @@ in
               }
             ];
             profile.exec = [
-              "${placeWorkspaces} ${
+              "${niriDesk} desk ${
                 lib.escapeShellArgs [
-                  "--primary"
+                  "--main"
                   dell
                   "--laptop"
                   laptop
@@ -352,9 +352,9 @@ in
               }
             ];
             profile.exec = [
-              "${placeWorkspaces} ${
+              "${niriDesk} desk ${
                 lib.escapeShellArgs [
-                  "--primary"
+                  "--main"
                   dellDocked
                   "--laptop"
                   laptop

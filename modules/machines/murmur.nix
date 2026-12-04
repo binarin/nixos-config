@@ -321,7 +321,7 @@ in
           laptop = "AU Optronics 0xF99A Unknown";
           philips = "Philips Consumer Electronics Company PHL 346B1C";
           p2422h = "Dell Inc. DELL P2422H JMDHWW3";
-          placeWorkspaces = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-place-workspaces;
+          niriDesk = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-desk;
         in
         {
           settings = [
@@ -334,7 +334,7 @@ in
                   position = "0,0";
                 }
               ];
-              profile.exec = [ "${placeWorkspaces} ${lib.escapeShellArgs [ "--primary" laptop ]}" ];
+              profile.exec = [ "${niriDesk} desk ${lib.escapeShellArgs [ "--main" laptop ]}" ];
             }
             {
               profile.name = "philips";
@@ -351,9 +351,9 @@ in
                 }
               ];
               profile.exec = [
-                "${placeWorkspaces} ${
+                "${niriDesk} desk ${
                   lib.escapeShellArgs [
-                    "--primary"
+                    "--main"
                     philips
                     "--laptop"
                     laptop
@@ -370,7 +370,7 @@ in
                   profile p2422h {
                     output "${p2422h}" enable scale 1 position 0,0
                     ...output * disable
-                    exec ${placeWorkspaces} ${lib.escapeShellArgs [ "--primary" p2422h ]}
+                    exec ${niriDesk} desk ${lib.escapeShellArgs [ "--main" p2422h ]}
                   }
                 ''
               );
