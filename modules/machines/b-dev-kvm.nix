@@ -101,7 +101,7 @@ in
   flake.systemConfigs.b-db-k = makeBDevKvmSystemConfig;
 
   flake.deploy.nodes.b-db-k = {
-    hostname = "db.k.b";
+    hostname = "db3.k.b";
     sshUser = "allebedev";
     profiles.system = {
       user = "root";
