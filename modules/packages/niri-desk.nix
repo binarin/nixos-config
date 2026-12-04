@@ -23,8 +23,9 @@ in
   };
 
   # The niri-desk daemon routes the workspace keys (Mod+1..0 in config.kdl),
-  # places workspaces when kanshi switches desks, and writes the layout
-  # switch binding (Ctrl+Backslash) to dynamic-binds.kdl outside Emacs.
+  # pins screens out of that routing (Mod+Shift+0, shown in waybar), places
+  # workspaces when kanshi switches desks, and writes the layout switch
+  # binding (Ctrl+Backslash) to dynamic-binds.kdl outside Emacs.
   flake.homeModules.niri-desk =
     {
       self',
@@ -74,6 +75,15 @@ in
       config = lib.mkIf cfg.enable {
         # niri binds and kanshi profiles call it.
         home.packages = [ cfg.package ];
+
+        # A pin on the bar of each pinned output.
+        programs.waybar.settings.mainBar = {
+          modules-right = lib.mkBefore [ "custom/niri-desk-pin" ];
+          "custom/niri-desk-pin" = {
+            return-type = "json";
+            exec = "${lib.getExe cfg.package} pinned --waybar";
+          };
+        };
 
         systemd.user.services.niri-desk = {
           Install.WantedBy = [ cfg.systemdTarget ];

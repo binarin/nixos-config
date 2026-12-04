@@ -623,6 +623,10 @@ binds {
   Mod+8 { spawn-sh "niri-desk focus 8 || niri msg action focus-workspace aux-8"; }
   Mod+9 { spawn-sh "niri-desk focus 9 || niri msg action focus-workspace aux-9"; }
   Mod+0 { spawn-sh "niri-desk focus 0 || niri msg action focus-workspace aux-0"; }
+  // Pin the focused screen, or unpin it: slots 6-0 skip a pinned extra
+  // screen as if it were not there. Waybar shows a pin on its bar. Does
+  // nothing without the niri-desk daemon.
+  Mod+Shift+0 { spawn "niri-desk" "pin"; }
   Mod+Ctrl+1 { move-column-to-workspace "terminal"; }
   Mod+Ctrl+2 { move-column-to-workspace "emacs"; }
   Mod+Ctrl+3 { move-column-to-workspace "misc"; }
