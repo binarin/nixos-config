@@ -109,6 +109,14 @@ pub fn route(input: &RouteInput) -> Decision {
         return to(main);
     }
 
+    // Already shown on an extra screen: focus it there, from anywhere.
+    if let Some(visible) = extras
+        .iter()
+        .find(|s| Some(s.connector.as_str()) == input.visible_on)
+    {
+        return to(visible);
+    }
+
     // Summoned from an extra screen: show it here, and remember that.
     if let Some(focused) = extras
         .iter()
@@ -125,14 +133,6 @@ pub fn route(input: &RouteInput) -> Decision {
         .find(|s| Some(s.description.as_str()) == input.preference)
     {
         return to(preferred);
-    }
-
-    // Already shown on an extra screen: leave it there.
-    if let Some(visible) = extras
-        .iter()
-        .find(|s| Some(s.connector.as_str()) == input.visible_on)
-    {
-        return to(visible);
     }
 
     let default = extras
@@ -240,9 +240,20 @@ mod tests {
         let mut i = input("7", &screens, "DP-3");
         i.preference = Some(PORTABLE);
         assert_eq!(route(&i), goes_to("DP-1"));
-        // Also over the workspace being visible on another extra screen.
+    }
+
+    #[test]
+    fn visible_on_extra_screen_is_not_pulled() {
+        let screens = dock();
+        // From main, over the preference for the portable.
+        let mut i = input("7", &screens, "DP-3");
+        i.preference = Some(PORTABLE);
         i.visible_on = Some("eDP-1");
-        assert_eq!(route(&i), goes_to("DP-1"));
+        assert_eq!(route(&i), goes_to("eDP-1"));
+        // From the other extra screen, recording no preference.
+        let mut i = input("7", &screens, "DP-1");
+        i.visible_on = Some("eDP-1");
+        assert_eq!(route(&i), goes_to("eDP-1"));
     }
 
     #[test]
