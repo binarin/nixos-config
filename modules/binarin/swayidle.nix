@@ -116,11 +116,15 @@
             name = "do-session-lock";
             runtimeInputs = [
               config.programs.emacs.package
+              pkgs.coreutils
               pkgs.swaylock
             ];
+            # swayidle blocks its event loop until this script exits, and
+            # emacsclient waits for as long as Emacs is busy: lock first, and
+            # clock out in the background with a time limit.
             text = ''
-              emacsclient -n -a true --eval "(b/clock-out-on-screen-lock)" || true
               swaylock --show-failed-attempts --daemonize --show-keyboard-layout --indicator-caps-lock
+              (timeout 30 emacsclient -n -a true --eval "(b/clock-out-on-screen-lock)" || true) &
             '';
           };
 
