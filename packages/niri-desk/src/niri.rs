@@ -51,6 +51,19 @@ impl Snapshot {
         self.workspaces.iter().find(|ws| ws.is_focused)
     }
 
+    pub fn has_windows(&self, ws: &Workspace) -> bool {
+        self.windows.iter().any(|w| w.workspace_id == Some(ws.id))
+    }
+
+    /// The last workspace of the output, which niri keeps empty and unnamed
+    /// for new windows.
+    pub fn bottom_workspace(&self, connector: &str) -> Option<&Workspace> {
+        self.workspaces
+            .iter()
+            .filter(|ws| ws.output.as_deref() == Some(connector))
+            .max_by_key(|ws| ws.idx)
+    }
+
     /// Whether the workspace currently shown on the output has no windows.
     /// An output without an active workspace counts as empty.
     pub fn shows_empty(&self, connector: &str) -> bool {
@@ -60,7 +73,7 @@ impl Snapshot {
             .find(|ws| ws.is_active && ws.output.as_deref() == Some(connector));
         match active {
             None => true,
-            Some(ws) => !self.windows.iter().any(|w| w.workspace_id == Some(ws.id)),
+            Some(ws) => !self.has_windows(ws),
         }
     }
 }
@@ -100,11 +113,35 @@ pub fn geometry(outputs: &HashMap<String, Output>) -> BTreeMap<String, Geometry>
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum DeskAction {
-    MoveWorkspaceToMonitor { workspace: String, output: String },
-    MoveWorkspaceToIndex { workspace: String, index: usize },
-    SetWindowWidth { id: u64, proportion: f64 },
-    FocusWorkspace { workspace: String },
-    FocusMonitor { output: String },
+    MoveWorkspaceToMonitor {
+        workspace: String,
+        output: String,
+    },
+    MoveWorkspaceToIndex {
+        workspace: String,
+        index: usize,
+    },
+    SetWindowWidth {
+        id: u64,
+        proportion: f64,
+    },
+    FocusWorkspace {
+        workspace: String,
+    },
+    FocusMonitor {
+        output: String,
+    },
+    SetWorkspaceName {
+        id: u64,
+        name: String,
+    },
+    UnsetWorkspaceName {
+        id: u64,
+    },
+    /// Moves the focused column there; focus follows it.
+    MoveColumnToWorkspace {
+        workspace: String,
+    },
 }
 
 impl DeskAction {
@@ -131,6 +168,17 @@ impl DeskAction {
             DeskAction::FocusMonitor { output } => Action::FocusMonitor {
                 output: output.clone(),
             },
+            DeskAction::SetWorkspaceName { id, name } => Action::SetWorkspaceName {
+                name: name.clone(),
+                workspace: Some(WorkspaceReferenceArg::Id(*id)),
+            },
+            DeskAction::UnsetWorkspaceName { id } => Action::UnsetWorkspaceName {
+                reference: Some(WorkspaceReferenceArg::Id(*id)),
+            },
+            DeskAction::MoveColumnToWorkspace { workspace } => Action::MoveColumnToWorkspace {
+                reference: name(workspace),
+                focus: true,
+            },
         }
     }
 
@@ -142,7 +190,8 @@ impl DeskAction {
     }
 }
 
-/// Written as the `niri msg action` arguments that do the same.
+/// Written as the `niri msg action` arguments that do the same; `niri msg`
+/// has no way to refer to a workspace by id, written `id:N` here.
 impl fmt::Display for DeskAction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -160,6 +209,13 @@ impl fmt::Display for DeskAction {
             }
             DeskAction::FocusWorkspace { workspace } => write!(f, "focus-workspace {workspace}"),
             DeskAction::FocusMonitor { output } => write!(f, "focus-monitor {output}"),
+            DeskAction::SetWorkspaceName { id, name } => {
+                write!(f, "set-workspace-name --workspace id:{id} {name}")
+            }
+            DeskAction::UnsetWorkspaceName { id } => write!(f, "unset-workspace-name id:{id}"),
+            DeskAction::MoveColumnToWorkspace { workspace } => {
+                write!(f, "move-column-to-workspace {workspace}")
+            }
         }
     }
 }

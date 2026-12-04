@@ -5,22 +5,18 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::os::unix::net::UnixStream;
-use std::time::Duration;
 
 use niri_ipc::Output;
 use serde_json::{Value, json};
 
-use crate::protocol::{DaemonReply, write_line};
-
-/// How long a write to a watcher may block before it is dropped.
-const WATCHER_WRITE_TIMEOUT: Duration = Duration::from_secs(1);
+use crate::protocol::{DaemonReply, Watchers};
 
 #[derive(Debug, Default)]
 pub struct Pins {
     outputs: BTreeSet<String>,
     /// Connections of `niri-desk pinned --waybar`, sent the pinned outputs
     /// after every change.
-    watchers: Vec<UnixStream>,
+    watchers: Watchers,
 }
 
 impl Pins {
@@ -50,24 +46,21 @@ impl Pins {
 
     /// Sends the pinned outputs now and after every change; a watcher that
     /// can't take a reply is dropped.
-    pub fn watch(&mut self, mut stream: UnixStream) {
-        let _ = stream.set_write_timeout(Some(WATCHER_WRITE_TIMEOUT));
-        if write_line(&mut stream, &self.reply()).is_ok() {
-            self.watchers.push(stream);
-        }
+    pub fn watch(&mut self, stream: UnixStream) {
+        let reply = self.reply();
+        self.watchers.add(stream, &reply);
     }
 
     pub fn reply(&self) -> DaemonReply {
         DaemonReply {
-            error: None,
             pinned: Some(self.list()),
+            ..DaemonReply::default()
         }
     }
 
     fn tell_watchers(&mut self) {
         let reply = self.reply();
-        self.watchers
-            .retain_mut(|stream| write_line(stream, &reply).is_ok());
+        self.watchers.tell(&reply);
     }
 }
 

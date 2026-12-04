@@ -15,23 +15,17 @@ impl Slot {
         }
     }
 
-    pub fn from_workspace_name(name: &str) -> Option<Slot> {
-        (0..=9).map(Slot).find(|s| s.workspace_name() == name)
+    pub fn new(digit: u8) -> Option<Slot> {
+        (digit <= 9).then_some(Slot(digit))
     }
 
-    pub fn workspace_name(self) -> &'static str {
-        match self.0 {
-            1 => "terminal",
-            2 => "emacs",
-            3 => "misc",
-            4 => "browser",
-            5 => "comms",
-            6 => "aux-6",
-            7 => "aux-7",
-            8 => "aux-8",
-            9 => "aux-9",
-            _ => "aux-0",
-        }
+    pub fn digit(self) -> u8 {
+        self.0
+    }
+
+    /// The slot's workspace in a project: `PROJECT/n`.
+    pub fn workspace_name(self, project: &str) -> String {
+        format!("{project}/{}", self.0)
     }
 
     /// Slots 6-0, which go to the extra screens.
@@ -39,7 +33,8 @@ impl Slot {
         !(1..=5).contains(&self.0)
     }
 
-    fn default_role(self) -> Role {
+    /// The extra screen the slot goes to without a preference.
+    pub fn default_role(self) -> Role {
         if self.0 == 9 {
             Role::Third
         } else {
@@ -202,11 +197,8 @@ mod tests {
 
     #[test]
     fn slots_name_workspaces() {
-        assert_eq!(slot("1").workspace_name(), "terminal");
-        assert_eq!(slot("5").workspace_name(), "comms");
-        assert_eq!(slot("0").workspace_name(), "aux-0");
-        assert_eq!(Slot::from_workspace_name("aux-7"), Some(slot("7")));
-        assert_eq!(Slot::from_workspace_name("other"), None);
+        assert_eq!(slot("1").workspace_name("home"), "home/1");
+        assert_eq!(slot("0").workspace_name("work"), "work/0");
         assert!(Slot::parse("10").is_none());
         assert!(!slot("3").is_aux());
         assert!(slot("0").is_aux());

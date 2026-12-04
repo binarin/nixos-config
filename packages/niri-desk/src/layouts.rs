@@ -88,6 +88,27 @@ impl Layouts {
     }
 }
 
+/// The workspace names config.kdl declares, lowercased as niri compares
+/// them; none for a config that cannot be read.
+pub fn declared_workspaces(path: &Path) -> HashSet<String> {
+    match config_nodes(path) {
+        Ok(nodes) => declared_in(&nodes),
+        Err(e) => {
+            log::warn!("reading {}: {e:#}", path.display());
+            HashSet::new()
+        }
+    }
+}
+
+fn declared_in(nodes: &[KdlNode]) -> HashSet<String> {
+    nodes
+        .iter()
+        .filter(|n| n.name().value() == "workspace")
+        .filter_map(|n| args(n).next())
+        .map(|name| value_string(name).to_lowercase())
+        .collect()
+}
+
 pub fn config_path() -> PathBuf {
     if let Some(path) = std::env::var_os("NIRI_CONFIG").filter(|p| !p.is_empty()) {
         return PathBuf::from(path);
@@ -216,6 +237,22 @@ pub fn snap(proportion: f64, settings: &LayoutSettings, out_width: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::niri::tests::output;
+
+    #[test]
+    fn declared_workspaces_are_lowercased_names() {
+        let doc = KdlDocument::parse(
+            r#"workspace "home/2"
+            workspace "Home/3" { open-on-output "eDP-1"; }
+            binds { Mod+1 { focus-workspace "home/1"; } }"#,
+        )
+        .unwrap();
+        let declared = declared_in(doc.nodes());
+        assert_eq!(
+            declared,
+            HashSet::from(["home/2".to_string(), "home/3".to_string()])
+        );
+        assert!(declared_workspaces(Path::new("/nonexistent")).is_empty());
+    }
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9

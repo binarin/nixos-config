@@ -1,14 +1,17 @@
 //! Places niri's named workspaces on the outputs of the current desk, routes
-//! the workspace keys to the right screen, pins screens out of that routing,
-//! and binds the layout switch key outside Emacs.
+//! the workspace keys to the right screen within the current project,
+//! switches projects, pins screens out of that routing, and binds the layout
+//! switch key outside Emacs.
 
 mod daemon;
 mod keybindings;
 mod layouts;
+mod lifecycle;
 mod niri;
 mod ops;
 mod pins;
 mod placement;
+mod projects;
 mod protocol;
 mod routing;
 mod state;
@@ -22,16 +25,20 @@ use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
 use log::LevelFilter;
 
+use serde_json::Value;
+
 use crate::niri::{DeskAction, Snapshot};
-use crate::pins::waybar_status;
+use crate::projects::{HOME, ProjectList};
 use crate::protocol::{DaemonReply, DaemonRequest, ask_daemon, write_line};
 use crate::routing::Slot;
 use crate::state::{Desk, daemon_socket_path};
 
-/// How long `focus`, `pin` and `pinned` wait for the daemon.
+/// How long `focus`, `move-column`, `pin`, `pinned` and `project` wait for
+/// the daemon.
 const DAEMON_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// How often `pinned --waybar` tries to reach a daemon that is not there.
+/// How often `pinned --waybar` and `project --waybar` try to reach a daemon
+/// that is not there.
 const WAYBAR_RECONNECT_INTERVAL: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Parser)]
@@ -43,7 +50,7 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Follow niri's events and serve focus, desk and pin requests.
+    /// Follow niri's events and serve slot, project, desk and pin requests.
     Daemon {
         /// kanshictl to run when a niri config reload changed the outputs.
         #[arg(long, default_value = "kanshictl")]
@@ -52,12 +59,40 @@ enum Command {
         /// (Ctrl+Backslash) to while a window other than Emacs is focused.
         #[arg(long)]
         dynamic_binds_file: Option<PathBuf>,
+        /// The projects in function key order, one per option: the first is
+        /// on Mod+F1 and must be "home".
+        #[arg(long = "project", value_name = "NAME", default_value = HOME)]
+        projects: Vec<String>,
     },
-    /// Show a slot's workspace on its screen and focus it.
+    /// Show a slot of the current project on its screen and focus it,
+    /// creating its workspace PROJECT/n there if there is none. Without the
+    /// daemon focuses home/n.
     Focus {
         /// 1-5: main screen slots, 6-9 and 0: extra screen slots.
         #[arg(value_parser = parse_slot)]
         slot: Slot,
+    },
+    /// Move the focused column to a slot of the current project, creating
+    /// its workspace where the slot would be shown if there is none. Without
+    /// the daemon moves it to home/n.
+    MoveColumn {
+        #[arg(value_parser = parse_slot)]
+        slot: Slot,
+    },
+    /// Switch to the project on a function key: every non-pinned screen
+    /// shows the project's slot it showed last. Does nothing without the
+    /// daemon or without a project on that key.
+    SwitchProject {
+        /// 1-12, for F1-F12.
+        #[arg(value_parser = clap::value_parser!(u8).range(1..=12))]
+        key: u8,
+    },
+    /// Print the current project.
+    Project {
+        /// Keep running as a waybar custom module: print its JSON on every
+        /// change.
+        #[arg(long)]
+        waybar: bool,
     },
     /// Move the named workspaces to the outputs of a desk; run by kanshi.
     ///
@@ -67,10 +102,10 @@ enum Command {
         /// The main screen, for slots 1-5 and the other named workspaces.
         #[arg(long)]
         main: String,
-        /// The laptop panel, for aux-0; main when absent.
+        /// The laptop panel, for slot 0; main when absent.
         #[arg(long)]
         laptop: Option<String>,
-        /// The third screen, for aux-9; main when absent.
+        /// The third screen, for slot 9; main when absent.
         #[arg(long)]
         third: Option<String>,
         /// Seconds to wait for windows to settle after an output change.
@@ -120,8 +155,20 @@ fn main() -> Result<()> {
         Command::Daemon {
             kanshictl,
             dynamic_binds_file,
-        } => daemon::run(kanshictl, dynamic_binds_file),
+            projects,
+        } => daemon::run(kanshictl, dynamic_binds_file, ProjectList::new(projects)?),
         Command::Focus { slot } => focus(slot),
+        Command::MoveColumn { slot } => move_column(slot),
+        Command::SwitchProject { key } => switch_project(key),
+        Command::Project { waybar: false } => project(),
+        Command::Project { waybar: true } => {
+            waybar(&DaemonRequest::Project { watch: true }, |reply| {
+                projects::waybar_status(
+                    reply.and_then(|r| r.project.as_deref()),
+                    reply.and_then(|r| r.project_key),
+                )
+            })
+        }
         Command::Desk {
             main,
             laptop,
@@ -140,13 +187,17 @@ fn main() -> Result<()> {
         Command::Pin => pin(),
         Command::Pinned { waybar: false } => pinned(),
         Command::Pinned { waybar: true } => {
-            waybar_pins(std::env::var("WAYBAR_OUTPUT_NAME").ok().as_deref())
+            let output = std::env::var("WAYBAR_OUTPUT_NAME").ok();
+            waybar(&DaemonRequest::Pinned { watch: true }, |reply| {
+                let pinned = reply.and_then(|r| r.pinned.as_deref()).unwrap_or_default();
+                pins::waybar_status(pinned, output.as_deref())
+            })
         }
     }
 }
 
-/// Asks the daemon; without one the key still focuses the workspace where
-/// it is.
+/// Asks the daemon; without one the key still focuses home's workspace
+/// where it is.
 fn focus(slot: Slot) -> Result<()> {
     let request = DaemonRequest::Focus {
         slot: slot.to_string(),
@@ -157,9 +208,48 @@ fn focus(slot: Slot) -> Result<()> {
         Err(e) => log::warn!("no daemon ({e:#}); focusing in place"),
     }
     DeskAction::FocusWorkspace {
-        workspace: slot.workspace_name().into(),
+        workspace: slot.workspace_name(HOME),
     }
     .run()
+}
+
+/// Asks the daemon; without one the key still moves the column to home's
+/// workspace.
+fn move_column(slot: Slot) -> Result<()> {
+    let request = DaemonRequest::MoveColumn {
+        slot: slot.to_string(),
+    };
+    match ask_daemon(&request, DAEMON_TIMEOUT) {
+        Ok(DaemonReply { error: None, .. }) => return Ok(()),
+        Ok(DaemonReply { error: Some(e), .. }) => log::warn!("daemon: {e}; moving to {HOME}"),
+        Err(e) => log::warn!("no daemon ({e:#}); moving to {HOME}"),
+    }
+    DeskAction::MoveColumnToWorkspace {
+        workspace: slot.workspace_name(HOME),
+    }
+    .run()
+}
+
+/// The current project after the request, from the daemon.
+fn ask_project(request: &DaemonRequest, timeout: Duration) -> Result<String> {
+    match ask_daemon(request, timeout).context("no daemon")? {
+        DaemonReply { error: Some(e), .. } => bail!("daemon: {e}"),
+        DaemonReply { project, .. } => project.ok_or_else(|| anyhow!("daemon sent no project")),
+    }
+}
+
+/// A switch moves and creates workspaces on every screen: it gets longer
+/// than a single slot.
+fn switch_project(key: u8) -> Result<()> {
+    ask_project(&DaemonRequest::SwitchProject { key }, DAEMON_TIMEOUT * 5).map(drop)
+}
+
+fn project() -> Result<()> {
+    println!(
+        "{}",
+        ask_project(&DaemonRequest::Project { watch: false }, DAEMON_TIMEOUT)?
+    );
+    Ok(())
 }
 
 /// Has the daemon place the desk; without one places it here. A dry run
@@ -203,13 +293,14 @@ fn pinned() -> Result<()> {
     Ok(())
 }
 
-/// Prints a waybar status line whenever it changes. Without a daemon
-/// nothing is pinned; it reconnects when one starts.
-fn waybar_pins(output: Option<&str>) -> Result<()> {
+/// Prints a waybar status line, rendered from the daemon's replies to a
+/// watching request, whenever it changes. Without a daemon it renders no
+/// reply, and reconnects when one starts.
+fn waybar(request: &DaemonRequest, render: impl Fn(Option<&DaemonReply>) -> Value) -> Result<()> {
     let mut stdout = std::io::stdout().lock();
     let mut shown = None;
-    let mut show = |pinned: &[String]| -> Result<()> {
-        let line = waybar_status(pinned, output).to_string();
+    let mut show = |reply: Option<&DaemonReply>| -> Result<()> {
+        let line = render(reply).to_string();
         if shown.as_ref() != Some(&line) {
             writeln!(stdout, "{line}")?;
             stdout.flush()?;
@@ -218,35 +309,34 @@ fn waybar_pins(output: Option<&str>) -> Result<()> {
         Ok(())
     };
     loop {
-        match watch_pins() {
-            Ok(updates) => {
-                for pinned in updates {
-                    match pinned {
-                        Ok(pinned) => show(&pinned)?,
+        match watch(request) {
+            Ok(replies) => {
+                for reply in replies {
+                    match reply {
+                        Ok(reply) => show(Some(&reply))?,
                         Err(e) => {
-                            log::info!("watching pins: {e:#}");
+                            log::info!("watching the daemon: {e:#}");
                             break;
                         }
                     }
                 }
             }
-            Err(e) => log::info!("watching pins: {e:#}"),
+            Err(e) => log::info!("watching the daemon: {e:#}"),
         }
-        show(&[])?;
+        show(None)?;
         std::thread::sleep(WAYBAR_RECONNECT_INTERVAL);
     }
 }
 
-/// The daemon's pinned outputs now and after every change, until it goes
-/// away.
-fn watch_pins() -> Result<impl Iterator<Item = Result<Vec<String>>>> {
+/// The daemon's replies to a watching request: now and after every change,
+/// until it goes away.
+fn watch(request: &DaemonRequest) -> Result<impl Iterator<Item = Result<DaemonReply>>> {
     let path = daemon_socket_path();
     let mut stream =
         UnixStream::connect(&path).with_context(|| format!("connecting to {}", path.display()))?;
     stream.set_write_timeout(Some(DAEMON_TIMEOUT))?;
-    write_line(&mut stream, &DaemonRequest::Pinned { watch: true })?;
-    Ok(BufReader::new(stream).lines().map(|line| {
-        let reply: DaemonReply = serde_json::from_str(&line?)?;
-        Ok(reply.pinned.unwrap_or_default())
-    }))
+    write_line(&mut stream, request)?;
+    Ok(BufReader::new(stream)
+        .lines()
+        .map(|line| Ok(serde_json::from_str(&line?)?)))
 }

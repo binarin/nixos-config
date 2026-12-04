@@ -1,10 +1,12 @@
 //! The daemon: follows niri's event stream, keeps the dynamic binds in line
-//! with the focused window and serves focus, desk and pin requests on a unix
-//! socket.
+//! with the focused window, keeps workspace names in order and serves slot,
+//! project, desk and pin requests on a unix socket.
 
+use std::collections::HashSet;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
@@ -15,10 +17,13 @@ use niri_ipc::state::{EventStreamState, EventStreamStatePart};
 use niri_ipc::{Event, Request, Response};
 
 use crate::keybindings::{DynamicBindsFile, dynamic_binds, focused_app_id};
-use crate::niri::{Snapshot, geometry, query_outputs};
+use crate::layouts::{config_path, declared_workspaces};
+use crate::lifecycle::{LegacyWorkspaces, plan_reconcile};
+use crate::niri::{Snapshot, geometry, query_outputs, run_actions};
 use crate::ops;
 use crate::pins::Pins;
-use crate::protocol::{DaemonReply, DaemonRequest, read_line, write_line};
+use crate::projects::{ProjectList, ProjectMemory};
+use crate::protocol::{DaemonReply, DaemonRequest, Watchers, read_line, write_line};
 use crate::routing::Slot;
 use crate::state::{SessionState, daemon_socket_path};
 
@@ -26,19 +31,64 @@ use crate::state::{SessionState, daemon_socket_path};
 /// applies its output settings right after the reload event.
 const CONFIG_RELOAD_DELAY: Duration = Duration::from_millis(500);
 
+/// How long workspace changes settle before names are put in order, so a
+/// burst of events is handled once.
+const RECONCILE_DELAY: Duration = Duration::from_millis(100);
+
 struct Daemon {
     niri: Mutex<EventStreamState>,
-    /// Held while placing or summoning, so they don't interleave their
-    /// actions or state file writes.
+    /// Held while placing, summoning, switching or putting names in order,
+    /// so they don't interleave their actions or state file writes.
     operations: Mutex<()>,
     /// Bumped on every desk request; a desk request that is no longer the
     /// latest after its settle delay is dropped.
     desk_generation: AtomicU64,
     kanshictl: String,
     pins: Mutex<Pins>,
+    project_list: ProjectList,
+    projects: Mutex<ProjectState>,
+    legacy: Mutex<LegacyWorkspaces>,
 }
 
-pub fn run(kanshictl: String, dynamic_binds_file: Option<PathBuf>) -> Result<()> {
+#[derive(Debug, Default)]
+struct ProjectState {
+    memory: ProjectMemory,
+    /// Connections of `niri-desk project --waybar`, sent the current project
+    /// after every change.
+    watchers: Watchers,
+}
+
+/// What putting workspace names in order looks at; a change of it wakes
+/// the reconcile thread. Window title changes and the like don't.
+type WorkspaceFingerprint = Vec<(u64, Option<String>, Option<String>, bool, bool, bool)>;
+
+fn workspace_fingerprint(niri: &EventStreamState) -> WorkspaceFingerprint {
+    let windows = niri.windows.windows.values();
+    let occupied: HashSet<u64> = windows.filter_map(|w| w.workspace_id).collect();
+    let mut fingerprint: WorkspaceFingerprint = niri
+        .workspaces
+        .workspaces
+        .values()
+        .map(|ws| {
+            (
+                ws.id,
+                ws.name.clone(),
+                ws.output.clone(),
+                ws.is_active,
+                ws.is_focused,
+                occupied.contains(&ws.id),
+            )
+        })
+        .collect();
+    fingerprint.sort();
+    fingerprint
+}
+
+pub fn run(
+    kanshictl: String,
+    dynamic_binds_file: Option<PathBuf>,
+    project_list: ProjectList,
+) -> Result<()> {
     let listener = bind()?;
     // Requests wait in the listen queue until the event stream is set up.
     let mut events = Socket::connect().context("connecting to niri")?;
@@ -57,11 +107,21 @@ pub fn run(kanshictl: String, dynamic_binds_file: Option<PathBuf>) -> Result<()>
         desk_generation: AtomicU64::new(0),
         kanshictl,
         pins: Mutex::new(Pins::default()),
+        project_list,
+        projects: Mutex::new(ProjectState::default()),
+        legacy: Mutex::new(LegacyWorkspaces::default()),
     });
     {
         let daemon = daemon.clone();
         thread::spawn(move || daemon.serve(listener));
     }
+    let reconcile: Sender<()> = {
+        let (sender, receiver) = channel();
+        let daemon = daemon.clone();
+        thread::spawn(move || daemon.reconcile_loop(receiver));
+        sender
+    };
+    let mut fingerprint = WorkspaceFingerprint::new();
 
     // The stream starts with the current state, including the last config
     // load, which is not a reload.
@@ -85,11 +145,21 @@ pub fn run(kanshictl: String, dynamic_binds_file: Option<PathBuf>) -> Result<()>
                 | Event::WindowClosed { .. }
                 | Event::WindowFocusChanged { .. }
         );
-        let binds = {
+        let (binds, workspaces_changed) = {
             let mut niri = lock(&daemon.niri);
             niri.apply(event);
-            focus_may_change.then(|| dynamic_binds(focused_app_id(niri.windows.windows.values())))
+            lock(&daemon.legacy).update(niri.workspaces.workspaces.values());
+            let new_fingerprint = workspace_fingerprint(&niri);
+            let changed = new_fingerprint != fingerprint;
+            fingerprint = new_fingerprint;
+            let binds = focus_may_change
+                .then(|| dynamic_binds(focused_app_id(niri.windows.windows.values())));
+            (binds, changed)
         };
+        if workspaces_changed {
+            // The reconcile thread lives as long as the daemon.
+            let _ = reconcile.send(());
+        }
         if let (Some(file), Some(binds)) = (&mut dynamic_binds_file, binds)
             && let Err(e) = file.update(binds)
         {
@@ -147,15 +217,24 @@ impl Daemon {
             }
         };
         log::debug!("{request:?}");
-        if request == (DaemonRequest::Pinned { watch: true }) {
-            lock(&self.pins).watch(stream);
-            return;
+        match request {
+            DaemonRequest::Pinned { watch: true } => {
+                lock(&self.pins).watch(stream);
+                return;
+            }
+            DaemonRequest::Project { watch: true } => {
+                let mut projects = lock(&self.projects);
+                let reply = self.project_reply(&projects.memory);
+                projects.watchers.add(stream, &reply);
+                return;
+            }
+            _ => {}
         }
         let reply = self.handle(request).unwrap_or_else(|e| {
             log::error!("{e:#}");
             DaemonReply {
                 error: Some(format!("{e:#}")),
-                pinned: None,
+                ..DaemonReply::default()
             }
         });
         if let Err(e) = write_line(&mut stream, &reply) {
@@ -164,18 +243,47 @@ impl Daemon {
     }
 
     fn handle(&self, request: DaemonRequest) -> Result<DaemonReply> {
-        let done = DaemonReply {
-            error: None,
-            pinned: None,
-        };
+        let done = DaemonReply::default();
         match request {
             DaemonRequest::Focus { slot } => {
                 let slot = Slot::parse(&slot).ok_or_else(|| anyhow!("not a slot: {slot}"))?;
                 let _operations = lock(&self.operations);
                 let pinned = lock(&self.pins).list();
-                ops::summon(slot, &self.snapshot()?, &pinned)?;
+                let project = lock(&self.projects).memory.current().to_string();
+                ops::summon(&project, slot, &self.snapshot()?, &pinned)?;
                 Ok(done)
             }
+            DaemonRequest::MoveColumn { slot } => {
+                let slot = Slot::parse(&slot).ok_or_else(|| anyhow!("not a slot: {slot}"))?;
+                let _operations = lock(&self.operations);
+                let pinned = lock(&self.pins).list();
+                let project = lock(&self.projects).memory.current().to_string();
+                ops::move_column(&project, slot, &self.snapshot()?, &pinned)?;
+                Ok(done)
+            }
+            DaemonRequest::SwitchProject { key } => {
+                let Some(project) = self.project_list.by_key(key) else {
+                    log::info!("no project on F{key}");
+                    return Ok(self.project_reply(&lock(&self.projects).memory));
+                };
+                let _operations = lock(&self.operations);
+                let snapshot = self.snapshot()?;
+                let pinned = lock(&self.pins).list();
+                let memory = {
+                    let mut projects = lock(&self.projects);
+                    projects.memory.record_snapshot(&snapshot);
+                    if projects.memory.set_current(project) {
+                        log::info!("project {project}");
+                        let reply = self.project_reply(&projects.memory);
+                        projects.watchers.tell(&reply);
+                    }
+                    projects.memory.clone()
+                };
+                ops::switch_project(project, &memory, &snapshot, &pinned)?;
+                Ok(self.project_reply(&memory))
+            }
+            // A watching one is served by handle_connection.
+            DaemonRequest::Project { .. } => Ok(self.project_reply(&lock(&self.projects).memory)),
             DaemonRequest::Desk { desk, settle } => {
                 let generation = self.desk_generation.fetch_add(1, Ordering::SeqCst) + 1;
                 // kanshi runs this right after changing outputs; let clients
@@ -213,14 +321,54 @@ impl Daemon {
         }
     }
 
+    /// Asked from niri rather than taken from the event stream, which may
+    /// not have caught up with the actions just sent: a workspace is named
+    /// by id, and a stale view could rename one that has a name already.
     fn snapshot(&self) -> Result<Snapshot> {
-        let outputs = query_outputs()?;
-        let niri = lock(&self.niri);
-        Ok(Snapshot {
-            outputs,
-            workspaces: niri.workspaces.workspaces.values().cloned().collect(),
-            windows: niri.windows.windows.values().cloned().collect(),
-        })
+        Snapshot::query()
+    }
+
+    fn project_reply(&self, memory: &ProjectMemory) -> DaemonReply {
+        DaemonReply {
+            project: Some(memory.current().to_string()),
+            project_key: self.project_list.key_of(memory.current()),
+            ..DaemonReply::default()
+        }
+    }
+
+    /// Puts workspace names in order after workspace changes, once they
+    /// settle.
+    fn reconcile_loop(self: Arc<Self>, changes: Receiver<()>) {
+        while changes.recv().is_ok() {
+            thread::sleep(RECONCILE_DELAY);
+            while changes.try_recv().is_ok() {}
+            if let Err(e) = self.reconcile() {
+                log::warn!("putting workspace names in order: {e:#}");
+            }
+        }
+    }
+
+    /// Renames the workspaces from before projects to `home/n`, unnames
+    /// empty project workspaces that are not shown, and notes the slots
+    /// shown.
+    fn reconcile(&self) -> Result<()> {
+        let _operations = lock(&self.operations);
+        let snapshot = self.snapshot()?;
+        {
+            let mut projects = lock(&self.projects);
+            if projects.memory.adopt_focused(&snapshot, &self.project_list) {
+                log::info!("project {}", projects.memory.current());
+                let reply = self.project_reply(&projects.memory);
+                projects.watchers.tell(&reply);
+            }
+            projects.memory.record_snapshot(&snapshot);
+        }
+        let legacy = lock(&self.legacy).clone();
+        let actions = plan_reconcile(&snapshot, &legacy, &declared_workspaces(&config_path()));
+        for action in &actions {
+            log::info!("{action}");
+        }
+        run_actions(&actions, false)
     }
 
     /// A niri config reload re-applies niri's own output settings over

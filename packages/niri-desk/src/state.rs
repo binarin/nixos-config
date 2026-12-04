@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::layouts::home_dir;
 use crate::niri::Geometry;
+use crate::projects::HOME;
 use crate::routing::Slot;
 
 /// The outputs of a desk as kanshi names them: connectors or descriptions.
@@ -49,12 +50,53 @@ impl SessionState {
     }
 }
 
-/// The extra screen each slot was last summoned to explicitly, by output
-/// description (connector names change between docks and reboots).
+/// The extra screen each slot of each project was last summoned to
+/// explicitly, by output description (connector names change between docks
+/// and reboots). Stored as `{"PROJECT": {"n": "description"}}`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(
+    from = "BTreeMap<String, StoredPreference>",
+    into = "BTreeMap<String, BTreeMap<String, String>>"
+)]
 pub struct Preferences {
-    by_slot: BTreeMap<String, String>,
+    by_project: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+/// A top-level entry of the preferences file: a project's slots, or a slot
+/// of the file from before projects, which had only `home`'s slots.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum StoredPreference {
+    Project(BTreeMap<String, String>),
+    HomeSlot(String),
+}
+
+impl From<BTreeMap<String, StoredPreference>> for Preferences {
+    fn from(stored: BTreeMap<String, StoredPreference>) -> Preferences {
+        let mut by_project: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+        let mut home_slots = Vec::new();
+        for (key, entry) in stored {
+            match entry {
+                StoredPreference::Project(slots) => {
+                    by_project.entry(key).or_default().extend(slots);
+                }
+                StoredPreference::HomeSlot(description) => home_slots.push((key, description)),
+            }
+        }
+        // A project entry wins over the old format's entry for the same slot.
+        let home = by_project.entry(HOME.to_string()).or_default();
+        for (slot, description) in home_slots {
+            home.entry(slot).or_insert(description);
+        }
+        by_project.retain(|_, slots| !slots.is_empty());
+        Preferences { by_project }
+    }
+}
+
+impl From<Preferences> for BTreeMap<String, BTreeMap<String, String>> {
+    fn from(prefs: Preferences) -> Self {
+        prefs.by_project
+    }
 }
 
 impl Preferences {
@@ -66,14 +108,19 @@ impl Preferences {
         save_json(&preferences_path(), self)
     }
 
-    pub fn get(&self, slot: Slot) -> Option<&str> {
-        self.by_slot.get(&slot.to_string()).map(String::as_str)
+    pub fn get(&self, project: &str, slot: Slot) -> Option<&str> {
+        self.by_project
+            .get(project)?
+            .get(&slot.to_string())
+            .map(String::as_str)
     }
 
     /// Returns whether this changed the preference.
-    pub fn set(&mut self, slot: Slot, description: &str) -> bool {
+    pub fn set(&mut self, project: &str, slot: Slot, description: &str) -> bool {
         let previous = self
-            .by_slot
+            .by_project
+            .entry(project.to_string())
+            .or_default()
             .insert(slot.to_string(), description.to_string());
         previous.as_deref() != Some(description)
     }
@@ -163,16 +210,43 @@ mod tests {
     }
 
     #[test]
-    fn preferences_are_a_slot_map() {
+    fn preferences_are_per_project_and_slot() {
         let mut prefs = Preferences::default();
         let seven = Slot::parse("7").unwrap();
-        assert!(prefs.set(seven, "Unknown Unknown Unknown"));
-        assert!(!prefs.set(seven, "Unknown Unknown Unknown"));
+        assert!(prefs.set("work", seven, "Unknown Unknown Unknown"));
+        assert!(!prefs.set("work", seven, "Unknown Unknown Unknown"));
         assert_eq!(
             serde_json::to_string(&prefs).unwrap(),
-            r#"{"7":"Unknown Unknown Unknown"}"#
+            r#"{"work":{"7":"Unknown Unknown Unknown"}}"#
         );
-        assert_eq!(prefs.get(seven), Some("Unknown Unknown Unknown"));
+        assert_eq!(prefs.get("work", seven), Some("Unknown Unknown Unknown"));
+        assert_eq!(prefs.get("home", seven), None);
+        let back: Preferences =
+            serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(back, prefs);
+    }
+
+    #[test]
+    fn slot_preferences_from_before_projects_become_home_ones() {
+        let old = r#"{"7":"Unknown Unknown Unknown","0":"LG Display 0x06B1 0x002127A1"}"#;
+        let prefs: Preferences = serde_json::from_str(old).unwrap();
+        let slot = |s| Slot::parse(s).unwrap();
+        assert_eq!(
+            prefs.get("home", slot("7")),
+            Some("Unknown Unknown Unknown")
+        );
+        assert_eq!(
+            prefs.get("home", slot("0")),
+            Some("LG Display 0x06B1 0x002127A1")
+        );
+        assert_eq!(
+            serde_json::to_string(&prefs).unwrap(),
+            r#"{"home":{"0":"LG Display 0x06B1 0x002127A1","7":"Unknown Unknown Unknown"}}"#
+        );
+        // An entry in the new format wins over an old one for the same slot.
+        let mixed = r#"{"7":"Old Screen","home":{"7":"New Screen"}}"#;
+        let prefs: Preferences = serde_json::from_str(mixed).unwrap();
+        assert_eq!(prefs.get("home", slot("7")), Some("New Screen"));
     }
 
     #[test]
