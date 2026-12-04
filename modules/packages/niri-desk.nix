@@ -56,11 +56,14 @@ in
         };
         projects = mkOption {
           type = types.listOf (types.strMatching "[^/[:space:]]+");
-          # work is a placeholder until the real projects are named.
           default = [
             "home"
-            "work"
-          ];
+            "swan-lake"
+            "booking"
+            "forcode"
+            "zwaansnavel"
+          ]
+          ++ genList (i: "proj-${toString (i + 6)}") 7;
           description = "Projects by function key: the first is on Mod+F1 and must be home, the twelfth on Mod+F12.";
         };
         dynamicBindsFile = mkOption {
