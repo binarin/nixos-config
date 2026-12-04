@@ -1,0 +1,332 @@
+//! Which screen a slot's workspace is shown on when it is summoned.
+
+use std::fmt;
+
+/// A workspace key: `Mod+1`..`Mod+5` are the main screen slots, `Mod+6`..`Mod+0`
+/// the slots for the extra screens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Slot(u8);
+
+impl Slot {
+    pub fn parse(s: &str) -> Option<Slot> {
+        match s.as_bytes() {
+            [d @ b'0'..=b'9'] => Some(Slot(d - b'0')),
+            _ => None,
+        }
+    }
+
+    pub fn from_workspace_name(name: &str) -> Option<Slot> {
+        (0..=9).map(Slot).find(|s| s.workspace_name() == name)
+    }
+
+    pub fn workspace_name(self) -> &'static str {
+        match self.0 {
+            1 => "terminal",
+            2 => "emacs",
+            3 => "misc",
+            4 => "browser",
+            5 => "comms",
+            6 => "aux-6",
+            7 => "aux-7",
+            8 => "aux-8",
+            9 => "aux-9",
+            _ => "aux-0",
+        }
+    }
+
+    /// Slots 6-0, which go to the extra screens.
+    pub fn is_aux(self) -> bool {
+        !(1..=5).contains(&self.0)
+    }
+
+    fn default_role(self) -> Role {
+        if self.0 == 9 {
+            Role::Third
+        } else {
+            Role::Laptop
+        }
+    }
+}
+
+impl fmt::Display for Slot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Main,
+    Laptop,
+    Third,
+}
+
+/// An output of the current desk that is present.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Screen {
+    pub connector: String,
+    pub description: String,
+    pub role: Role,
+    /// The workspace shown on it has no windows.
+    pub shows_empty: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct RouteInput<'a> {
+    pub slot: Slot,
+    /// The desk's screens; exactly one has the main role.
+    pub screens: &'a [Screen],
+    pub focused_output: Option<&'a str>,
+    /// Output description the slot was last explicitly summoned to.
+    pub preference: Option<&'a str>,
+    /// Output the slot's workspace is currently shown on, if any.
+    pub visible_on: Option<&'a str>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Decision {
+    pub target_output: String,
+    /// Output description to remember as the slot's preference.
+    pub record_preference: Option<String>,
+}
+
+pub fn route(input: &RouteInput) -> Decision {
+    let to = |screen: &Screen| Decision {
+        target_output: screen.connector.clone(),
+        record_preference: None,
+    };
+    let main = input
+        .screens
+        .iter()
+        .find(|s| s.role == Role::Main)
+        .expect("a desk has a main screen");
+    let extras: Vec<&Screen> = input
+        .screens
+        .iter()
+        .filter(|s| s.role != Role::Main)
+        .collect();
+    if !input.slot.is_aux() || extras.is_empty() {
+        return to(main);
+    }
+
+    // Summoned from an extra screen: show it here, and remember that.
+    if let Some(focused) = extras
+        .iter()
+        .find(|s| Some(s.connector.as_str()) == input.focused_output)
+    {
+        return Decision {
+            target_output: focused.connector.clone(),
+            record_preference: Some(focused.description.clone()),
+        };
+    }
+
+    if let Some(preferred) = extras
+        .iter()
+        .find(|s| Some(s.description.as_str()) == input.preference)
+    {
+        return to(preferred);
+    }
+
+    // Already shown on an extra screen: leave it there.
+    if let Some(visible) = extras
+        .iter()
+        .find(|s| Some(s.connector.as_str()) == input.visible_on)
+    {
+        return to(visible);
+    }
+
+    let default = extras
+        .iter()
+        .find(|s| s.role == input.slot.default_role())
+        .unwrap_or(&extras[0]);
+    if !default.shows_empty
+        && let Some(empty) = extras.iter().find(|s| s.shows_empty)
+    {
+        return to(empty);
+    }
+    to(default)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DELL: &str = "Invalid Vendor Codename - RTK Display demoset-1";
+    const LAPTOP: &str = "LG Display 0x06B1 0x002127A1";
+    const PORTABLE: &str = "Unknown Unknown Unknown";
+
+    fn screen(connector: &str, description: &str, role: Role, shows_empty: bool) -> Screen {
+        Screen {
+            connector: connector.into(),
+            description: description.into(),
+            role,
+            shows_empty,
+        }
+    }
+
+    /// furfur's `dock` desk; the extra screens show non-empty workspaces.
+    fn dock() -> Vec<Screen> {
+        vec![
+            screen("DP-3", DELL, Role::Main, false),
+            screen("eDP-1", LAPTOP, Role::Laptop, false),
+            screen("DP-1", PORTABLE, Role::Third, false),
+        ]
+    }
+
+    fn slot(s: &str) -> Slot {
+        Slot::parse(s).unwrap()
+    }
+
+    fn input<'a>(slot_key: &str, screens: &'a [Screen], focused: &'a str) -> RouteInput<'a> {
+        RouteInput {
+            slot: slot(slot_key),
+            screens,
+            focused_output: Some(focused),
+            preference: None,
+            visible_on: None,
+        }
+    }
+
+    fn goes_to(output: &str) -> Decision {
+        Decision {
+            target_output: output.into(),
+            record_preference: None,
+        }
+    }
+
+    #[test]
+    fn slots_name_workspaces() {
+        assert_eq!(slot("1").workspace_name(), "terminal");
+        assert_eq!(slot("5").workspace_name(), "comms");
+        assert_eq!(slot("0").workspace_name(), "aux-0");
+        assert_eq!(Slot::from_workspace_name("aux-7"), Some(slot("7")));
+        assert_eq!(Slot::from_workspace_name("other"), None);
+        assert!(Slot::parse("10").is_none());
+        assert!(!slot("3").is_aux());
+        assert!(slot("0").is_aux());
+    }
+
+    #[test]
+    fn aux_0_from_main_goes_to_laptop() {
+        let screens = dock();
+        assert_eq!(route(&input("0", &screens, "DP-3")), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn summoned_from_extra_screen_stays_there_and_is_remembered() {
+        let screens = dock();
+        assert_eq!(
+            route(&input("7", &screens, "DP-1")),
+            Decision {
+                target_output: "DP-1".into(),
+                record_preference: Some(PORTABLE.into()),
+            }
+        );
+    }
+
+    #[test]
+    fn recorded_preference_brings_slot_back_from_main() {
+        let screens = dock();
+        let first = route(&input("7", &screens, "DP-1"));
+        let mut later = input("7", &screens, "DP-3");
+        later.preference = first.record_preference.as_deref();
+        assert_eq!(route(&later), goes_to("DP-1"));
+        // Without the preference it would go to the laptop.
+        later.preference = None;
+        assert_eq!(route(&later), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn preference_wins_from_main() {
+        let screens = dock();
+        let mut i = input("7", &screens, "DP-3");
+        i.preference = Some(PORTABLE);
+        assert_eq!(route(&i), goes_to("DP-1"));
+        // Also over the workspace being visible on another extra screen.
+        i.visible_on = Some("eDP-1");
+        assert_eq!(route(&i), goes_to("DP-1"));
+    }
+
+    #[test]
+    fn aux_9_defaults_to_third_then_laptop() {
+        let screens = dock();
+        assert_eq!(route(&input("9", &screens, "DP-3")), goes_to("DP-1"));
+        let no_third = &screens[..2];
+        assert_eq!(route(&input("9", no_third, "DP-3")), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn busy_default_screen_yields_to_an_empty_one() {
+        let mut screens = dock();
+        screens[2].shows_empty = true;
+        assert_eq!(route(&input("6", &screens, "DP-3")), goes_to("DP-1"));
+        let mut screens = dock();
+        screens[1].shows_empty = true;
+        assert_eq!(route(&input("9", &screens, "DP-3")), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn busy_default_screen_is_kept_when_no_other_is_empty() {
+        let screens = dock();
+        assert_eq!(route(&input("6", &screens, "DP-3")), goes_to("eDP-1"));
+        assert_eq!(route(&input("9", &screens, "DP-3")), goes_to("DP-1"));
+    }
+
+    #[test]
+    fn empty_default_screen_is_used() {
+        let mut screens = dock();
+        screens[1].shows_empty = true;
+        screens[2].shows_empty = true;
+        assert_eq!(route(&input("8", &screens, "DP-3")), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn preference_for_absent_screen_falls_back_to_defaults() {
+        // The `dell` desk: Dell and laptop, no portable.
+        let screens = vec![
+            screen("DP-3", "Dell Inc. DELL U4025QW J7Q6FP3", Role::Main, false),
+            screen("eDP-1", LAPTOP, Role::Laptop, false),
+        ];
+        let mut i = input("7", &screens, "DP-3");
+        i.preference = Some(PORTABLE);
+        assert_eq!(route(&i), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn no_extra_screens_means_main() {
+        let screens = vec![screen("eDP-1", LAPTOP, Role::Main, false)];
+        assert_eq!(route(&input("0", &screens, "eDP-1")), goes_to("eDP-1"));
+        assert_eq!(route(&input("9", &screens, "eDP-1")), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn main_slots_always_go_to_main() {
+        let screens = dock();
+        for key in ["1", "2", "3", "4", "5"] {
+            assert_eq!(route(&input(key, &screens, "DP-1")), goes_to("DP-3"));
+            let mut i = input(key, &screens, "eDP-1");
+            i.visible_on = Some("eDP-1");
+            assert_eq!(route(&i), goes_to("DP-3"));
+        }
+    }
+
+    #[test]
+    fn visible_on_extra_screen_without_preference_is_focused_in_place() {
+        let mut screens = dock();
+        // The portable would win the empty-screen rule otherwise.
+        screens[2].shows_empty = true;
+        let mut i = input("0", &screens, "DP-3");
+        i.visible_on = Some("eDP-1");
+        assert_eq!(route(&i), goes_to("eDP-1"));
+        i.visible_on = Some("DP-1");
+        assert_eq!(route(&i), goes_to("DP-1"));
+    }
+
+    #[test]
+    fn visible_on_main_is_not_kept_there() {
+        let screens = dock();
+        let mut i = input("0", &screens, "DP-3");
+        i.visible_on = Some("DP-3");
+        assert_eq!(route(&i), goes_to("eDP-1"));
+    }
+}
