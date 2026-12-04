@@ -8,6 +8,7 @@ use niri_ipc::socket::Socket;
 use niri_ipc::{
     Action, Output, Request, Response, SizeChange, Window, Workspace, WorkspaceReferenceArg,
 };
+use serde::{Deserialize, Serialize};
 
 /// What placement and routing look at: outputs by connector, workspaces and
 /// windows.
@@ -111,8 +112,35 @@ pub fn geometry(outputs: &HashMap<String, Output>) -> BTreeMap<String, Geometry>
         .collect()
 }
 
+/// A direction to the neighbouring monitor, as niri's
+/// `move-workspace-to-monitor-*` actions take it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+pub enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl fmt::Display for Direction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Direction::Left => "left",
+            Direction::Right => "right",
+            Direction::Up => "up",
+            Direction::Down => "down",
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum DeskAction {
+    /// Moves the focused workspace to the neighbouring monitor; focus
+    /// follows it.
+    MoveFocusedWorkspace {
+        direction: Direction,
+    },
     MoveWorkspaceToMonitor {
         workspace: String,
         output: String,
@@ -148,6 +176,12 @@ impl DeskAction {
     fn to_niri(&self) -> Action {
         let name = |workspace: &String| WorkspaceReferenceArg::Name(workspace.clone());
         match self {
+            DeskAction::MoveFocusedWorkspace { direction } => match direction {
+                Direction::Left => Action::MoveWorkspaceToMonitorLeft {},
+                Direction::Right => Action::MoveWorkspaceToMonitorRight {},
+                Direction::Up => Action::MoveWorkspaceToMonitorUp {},
+                Direction::Down => Action::MoveWorkspaceToMonitorDown {},
+            },
             DeskAction::MoveWorkspaceToMonitor { workspace, output } => {
                 Action::MoveWorkspaceToMonitor {
                     output: output.clone(),
@@ -195,6 +229,9 @@ impl DeskAction {
 impl fmt::Display for DeskAction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            DeskAction::MoveFocusedWorkspace { direction } => {
+                write!(f, "move-workspace-to-monitor-{direction}")
+            }
             DeskAction::MoveWorkspaceToMonitor { workspace, output } => {
                 write!(
                     f,

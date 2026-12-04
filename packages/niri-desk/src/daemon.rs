@@ -261,6 +261,12 @@ impl Daemon {
                 ops::move_column(&project, slot, &self.snapshot()?, &pinned)?;
                 Ok(done)
             }
+            DaemonRequest::MoveWorkspace { direction } => {
+                let _operations = lock(&self.operations);
+                let pinned = lock(&self.pins).list();
+                ops::move_workspace(direction, &self.snapshot()?, &pinned)?;
+                Ok(done)
+            }
             DaemonRequest::SwitchProject { key } => {
                 let Some(project) = self.project_list.by_key(key) else {
                     log::info!("no project on F{key}");

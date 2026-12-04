@@ -285,6 +285,26 @@ pub fn plan_summon(
     actions
 }
 
+/// Resizes the columns of a workspace niri moved from `src` to `dst`, as
+/// `snapshot` had them before the move. Updates `state`.
+pub fn plan_moved(
+    ws: &Workspace,
+    src: &str,
+    dst: &str,
+    snapshot: &Snapshot,
+    layouts: &Layouts,
+    state: &mut SessionState,
+) -> Vec<DeskAction> {
+    let resizes = column_resizes(ws, src, dst, snapshot, layouts, state);
+    if let (Some(name), Some(width)) = (&ws.name, snapshot.width(dst)) {
+        state.workspaces.insert(name.clone(), width);
+    }
+    resizes
+        .into_iter()
+        .map(|(id, proportion)| DeskAction::SetWindowWidth { id, proportion })
+        .collect()
+}
+
 /// Creates the workspace `name` on `target` by naming the empty workspace at
 /// its bottom. With `focus` it is shown and focused; otherwise only named,
 /// for a column to move there.
@@ -725,6 +745,28 @@ mod tests {
         assert_eq!(resizes.len(), 1);
         assert!((resizes[0].1 - 1.0 / 3.0).abs() < 1e-9);
         assert!((state.windows["100"]["1440"] - 0.97).abs() < 1e-9);
+    }
+
+    #[test]
+    fn moved_workspace_gets_its_columns_resized() {
+        let snapshot = dock_snapshot();
+        let ws = snapshot.workspace("home/0").unwrap();
+        let mut state = SessionState::default();
+        let actions = plan_moved(ws, "DP-3", "eDP-1", &snapshot, &layouts(), &mut state);
+        assert_eq!(
+            actions,
+            vec![
+                DeskAction::SetWindowWidth {
+                    id: 100,
+                    proportion: 2.0 / 3.0,
+                },
+                DeskAction::SetWindowWidth {
+                    id: 101,
+                    proportion: 2.0 / 3.0,
+                },
+            ]
+        );
+        assert_eq!(state.workspaces["home/0"], 1440);
     }
 
     #[test]

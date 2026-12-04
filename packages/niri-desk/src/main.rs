@@ -27,14 +27,14 @@ use log::LevelFilter;
 
 use serde_json::Value;
 
-use crate::niri::{DeskAction, Snapshot};
+use crate::niri::{DeskAction, Direction, Snapshot};
 use crate::projects::{HOME, ProjectList};
 use crate::protocol::{DaemonReply, DaemonRequest, ask_daemon, write_line};
 use crate::routing::Slot;
 use crate::state::{Desk, daemon_socket_path};
 
-/// How long `focus`, `move-column`, `pin`, `pinned` and `project` wait for
-/// the daemon.
+/// How long `focus`, `move-column`, `move-workspace`, `pin`, `pinned` and
+/// `project` wait for the daemon.
 const DAEMON_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// How often `pinned --waybar` and `project --waybar` try to reach a daemon
@@ -78,6 +78,13 @@ enum Command {
     MoveColumn {
         #[arg(value_parser = parse_slot)]
         slot: Slot,
+    },
+    /// Move the focused workspace to the neighbouring monitor, resizing its
+    /// columns for the new width. A slot 6-0 moved to an extra screen now
+    /// prefers that screen. Without the daemon only moves it.
+    MoveWorkspace {
+        #[arg(value_enum)]
+        direction: Direction,
     },
     /// Switch to the project on a function key: every non-pinned screen
     /// shows the project's slot it showed last. Does nothing without the
@@ -159,6 +166,7 @@ fn main() -> Result<()> {
         } => daemon::run(kanshictl, dynamic_binds_file, ProjectList::new(projects)?),
         Command::Focus { slot } => focus(slot),
         Command::MoveColumn { slot } => move_column(slot),
+        Command::MoveWorkspace { direction } => move_workspace(direction),
         Command::SwitchProject { key } => switch_project(key),
         Command::Project { waybar: false } => project(),
         Command::Project { waybar: true } => {
@@ -228,6 +236,32 @@ fn move_column(slot: Slot) -> Result<()> {
         workspace: slot.workspace_name(HOME),
     }
     .run()
+}
+
+/// Asks the daemon; only when there is none moves the workspace here. A
+/// daemon that fails may have moved it already.
+fn move_workspace(direction: Direction) -> Result<()> {
+    match ask_daemon(&DaemonRequest::MoveWorkspace { direction }, DAEMON_TIMEOUT) {
+        Ok(DaemonReply { error: None, .. }) => Ok(()),
+        Ok(DaemonReply { error: Some(e), .. }) => bail!("daemon: {e}"),
+        Err(e) if daemon_absent(&e) => {
+            log::warn!("no daemon ({e:#}); moving without it");
+            DeskAction::MoveFocusedWorkspace { direction }.run()
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Whether the daemon's socket is missing or nobody listens on it.
+fn daemon_absent(e: &anyhow::Error) -> bool {
+    e.root_cause()
+        .downcast_ref::<std::io::Error>()
+        .is_some_and(|e| {
+            matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+            )
+        })
 }
 
 /// The current project after the request, from the daemon.

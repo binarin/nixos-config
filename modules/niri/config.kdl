@@ -526,14 +526,17 @@ binds {
   Mod+Shift+K     { focus-monitor-up; }
   Mod+Shift+L     { focus-monitor-right; }
 
-  Mod+Shift+Ctrl+Left  { move-workspace-to-monitor-left; }
-  Mod+Shift+Ctrl+Down  { move-workspace-to-monitor-down; }
-  Mod+Shift+Ctrl+Up    { move-workspace-to-monitor-up; }
-  Mod+Shift+Ctrl+Right { move-workspace-to-monitor-right; }
-  Mod+Shift+Ctrl+H     { move-workspace-to-monitor-left; }
-  Mod+Shift+Ctrl+J     { move-workspace-to-monitor-down; }
-  Mod+Shift+Ctrl+K     { move-workspace-to-monitor-up; }
-  Mod+Shift+Ctrl+L     { move-workspace-to-monitor-right; }
+  // niri-desk resizes the columns for the new screen, and a slot 6-0 moved
+  // to an extra screen prefers it from then on. Without the niri-desk
+  // daemon only the move.
+  Mod+Shift+Ctrl+Left  { spawn "niri-desk" "move-workspace" "left"; }
+  Mod+Shift+Ctrl+Down  { spawn "niri-desk" "move-workspace" "down"; }
+  Mod+Shift+Ctrl+Up    { spawn "niri-desk" "move-workspace" "up"; }
+  Mod+Shift+Ctrl+Right { spawn "niri-desk" "move-workspace" "right"; }
+  Mod+Shift+Ctrl+H     { spawn "niri-desk" "move-workspace" "left"; }
+  Mod+Shift+Ctrl+J     { spawn "niri-desk" "move-workspace" "down"; }
+  Mod+Shift+Ctrl+K     { spawn "niri-desk" "move-workspace" "up"; }
+  Mod+Shift+Ctrl+L     { spawn "niri-desk" "move-workspace" "right"; }
   // Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
   // Mod+Shift+Ctrl+Down  { move-column-to-monitor-down; }
   // Mod+Shift+Ctrl+Up    { move-column-to-monitor-up; }

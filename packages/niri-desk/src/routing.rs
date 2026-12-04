@@ -74,8 +74,8 @@ pub struct RouteInput<'a> {
     pub focused_output: Option<&'a str>,
     /// Output description the slot was last explicitly summoned to.
     pub preference: Option<&'a str>,
-    /// Output the slot's workspace is currently shown on, if any.
-    pub visible_on: Option<&'a str>,
+    /// Output the slot's workspace is on, shown there or not, if it exists.
+    pub on_output: Option<&'a str>,
     /// Connectors of the pinned outputs. Slots 6-0 treat a pinned extra
     /// screen as absent: they are not shown on it, and summoning one while
     /// it is focused routes as from main. A pinned main screen is still
@@ -109,12 +109,12 @@ pub fn route(input: &RouteInput) -> Decision {
         return to(main);
     }
 
-    // Already shown on an extra screen: focus it there, from anywhere.
-    if let Some(visible) = extras
+    // Already on an extra screen, shown or not: show it there, from anywhere.
+    if let Some(current) = extras
         .iter()
-        .find(|s| Some(s.connector.as_str()) == input.visible_on)
+        .find(|s| Some(s.connector.as_str()) == input.on_output)
     {
-        return to(visible);
+        return to(current);
     }
 
     // Summoned from an extra screen: show it here, and remember that.
@@ -145,6 +145,24 @@ pub fn route(input: &RouteInput) -> Decision {
         return to(empty);
     }
     to(default)
+}
+
+/// The preference a slot records when it is moved to `output` by hand: the
+/// screen's description, if it is an extra screen of the desk that is not
+/// pinned.
+pub fn moved_preference(
+    slot: Slot,
+    output: &str,
+    screens: &[Screen],
+    pinned: &[String],
+) -> Option<String> {
+    if !slot.is_aux() || pinned.iter().any(|p| p == output) {
+        return None;
+    }
+    screens
+        .iter()
+        .find(|s| s.role != Role::Main && s.connector == output)
+        .map(|s| s.description.clone())
 }
 
 #[cfg(test)]
@@ -183,7 +201,7 @@ mod tests {
             screens,
             focused_output: Some(focused),
             preference: None,
-            visible_on: None,
+            on_output: None,
             pinned: &[],
         }
     }
@@ -243,16 +261,16 @@ mod tests {
     }
 
     #[test]
-    fn visible_on_extra_screen_is_not_pulled() {
+    fn on_extra_screen_is_not_pulled() {
         let screens = dock();
         // From main, over the preference for the portable.
         let mut i = input("7", &screens, "DP-3");
         i.preference = Some(PORTABLE);
-        i.visible_on = Some("eDP-1");
+        i.on_output = Some("eDP-1");
         assert_eq!(route(&i), goes_to("eDP-1"));
         // From the other extra screen, recording no preference.
         let mut i = input("7", &screens, "DP-1");
-        i.visible_on = Some("eDP-1");
+        i.on_output = Some("eDP-1");
         assert_eq!(route(&i), goes_to("eDP-1"));
     }
 
@@ -314,28 +332,28 @@ mod tests {
         for key in ["1", "2", "3", "4", "5"] {
             assert_eq!(route(&input(key, &screens, "DP-1")), goes_to("DP-3"));
             let mut i = input(key, &screens, "eDP-1");
-            i.visible_on = Some("eDP-1");
+            i.on_output = Some("eDP-1");
             assert_eq!(route(&i), goes_to("DP-3"));
         }
     }
 
     #[test]
-    fn visible_on_extra_screen_without_preference_is_focused_in_place() {
+    fn on_extra_screen_without_preference_is_shown_in_place() {
         let mut screens = dock();
         // The portable would win the empty-screen rule otherwise.
         screens[2].shows_empty = true;
         let mut i = input("0", &screens, "DP-3");
-        i.visible_on = Some("eDP-1");
+        i.on_output = Some("eDP-1");
         assert_eq!(route(&i), goes_to("eDP-1"));
-        i.visible_on = Some("DP-1");
+        i.on_output = Some("DP-1");
         assert_eq!(route(&i), goes_to("DP-1"));
     }
 
     #[test]
-    fn visible_on_main_is_not_kept_there() {
+    fn on_main_is_not_kept_there() {
         let screens = dock();
         let mut i = input("0", &screens, "DP-3");
-        i.visible_on = Some("DP-3");
+        i.on_output = Some("DP-3");
         assert_eq!(route(&i), goes_to("eDP-1"));
     }
 
@@ -350,8 +368,8 @@ mod tests {
         let mut i = input("0", &screens, "DP-3");
         i.pinned = &laptop;
         assert_eq!(route(&i), goes_to("DP-1"));
-        // Also when it is shown on the pinned laptop already.
-        i.visible_on = Some("eDP-1");
+        // Also when it is on the pinned laptop already.
+        i.on_output = Some("eDP-1");
         assert_eq!(route(&i), goes_to("DP-1"));
         i.pinned = &[];
         assert_eq!(route(&i), goes_to("eDP-1"));
@@ -403,6 +421,27 @@ mod tests {
         let mut i = input("6", &screens, "DP-3");
         i.pinned = &portable;
         assert_eq!(route(&i), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn moving_a_slot_to_an_extra_screen_prefers_it() {
+        let screens = dock();
+        assert_eq!(
+            moved_preference(slot("7"), "DP-1", &screens, &[]),
+            Some(PORTABLE.into())
+        );
+        assert_eq!(
+            moved_preference(slot("0"), "eDP-1", &screens, &[]),
+            Some(LAPTOP.into())
+        );
+        // Not to main, a pinned screen or a screen of no desk; not slots 1-5.
+        assert_eq!(moved_preference(slot("7"), "DP-3", &screens, &[]), None);
+        assert_eq!(
+            moved_preference(slot("7"), "DP-1", &screens, &pinned(&["DP-1"])),
+            None
+        );
+        assert_eq!(moved_preference(slot("7"), "HDMI-A-1", &screens, &[]), None);
+        assert_eq!(moved_preference(slot("3"), "DP-1", &screens, &[]), None);
     }
 
     #[test]

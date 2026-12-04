@@ -9,6 +9,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
+use crate::niri::Direction;
 use crate::state::{Desk, daemon_socket_path};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -21,6 +22,10 @@ pub enum DaemonRequest {
     /// Move the focused column to a slot of the current project.
     MoveColumn {
         slot: String,
+    },
+    /// Move the focused workspace to the neighbouring monitor.
+    MoveWorkspace {
+        direction: Direction,
     },
     /// Switch to the project on `F<key>`.
     SwitchProject {
@@ -152,6 +157,13 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&DaemonRequest::MoveColumn { slot: "3".into() }).unwrap(),
             r#"{"request":"move-column","slot":"3"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&DaemonRequest::MoveWorkspace {
+                direction: Direction::Left
+            })
+            .unwrap(),
+            r#"{"request":"move-workspace","direction":"left"}"#
         );
         assert_eq!(
             serde_json::to_string(&DaemonRequest::SwitchProject { key: 2 }).unwrap(),
