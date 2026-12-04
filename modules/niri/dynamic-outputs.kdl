@@ -131,3 +131,35 @@ output "LG Display 0x06B1 0x002127A1" {
   }
 
 }
+
+// Portable 15" 4K display; small enough to be laid out like the laptop panel.
+output "Unknown Unknown Unknown" {
+  // Position and scale: kanshi, in modules/machines/furfur.nix.
+
+  layout {
+    gaps 6
+
+    default-column-display "tabbed"
+
+    tab-indicator {
+      hide-when-single-tab
+      place-within-column
+      width 5
+      position "bottom"
+      gaps-between-tabs 10
+      gap 8
+      corner-radius 3
+      active-color "#93E0E3" // zenburn-cyan
+      inactive-color "#343434" // zenburn-bg
+      urgent-color "#DC8CC3" // zenburn-magenta
+    }
+
+    preset-column-widths {
+      proportion 0.5
+      proportion 0.6666
+      proportion 0.97
+    }
+
+    default-column-width { proportion 0.97; }
+  }
+}
