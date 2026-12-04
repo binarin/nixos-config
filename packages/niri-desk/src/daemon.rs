@@ -1,5 +1,5 @@
 //! The daemon: follows niri's event stream, keeps the dynamic binds in line
-//! with the focused window and serves focus and desk requests on a unix
+//! with the focused window and serves focus, desk and pin requests on a unix
 //! socket.
 
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -17,6 +17,7 @@ use niri_ipc::{Event, Request, Response};
 use crate::keybindings::{DynamicBindsFile, dynamic_binds, focused_app_id};
 use crate::niri::{Snapshot, geometry, query_outputs};
 use crate::ops;
+use crate::pins::Pins;
 use crate::protocol::{DaemonReply, DaemonRequest, read_line, write_line};
 use crate::routing::Slot;
 use crate::state::{SessionState, daemon_socket_path};
@@ -34,6 +35,7 @@ struct Daemon {
     /// latest after its settle delay is dropped.
     desk_generation: AtomicU64,
     kanshictl: String,
+    pins: Mutex<Pins>,
 }
 
 pub fn run(kanshictl: String, dynamic_binds_file: Option<PathBuf>) -> Result<()> {
@@ -54,6 +56,7 @@ pub fn run(kanshictl: String, dynamic_binds_file: Option<PathBuf>) -> Result<()>
         operations: Mutex::new(()),
         desk_generation: AtomicU64::new(0),
         kanshictl,
+        pins: Mutex::new(Pins::default()),
     });
     {
         let daemon = daemon.clone();
@@ -144,21 +147,34 @@ impl Daemon {
             }
         };
         log::debug!("{request:?}");
-        let error = self.handle(request).err().map(|e| {
+        if request == (DaemonRequest::Pinned { watch: true }) {
+            lock(&self.pins).watch(stream);
+            return;
+        }
+        let reply = self.handle(request).unwrap_or_else(|e| {
             log::error!("{e:#}");
-            format!("{e:#}")
+            DaemonReply {
+                error: Some(format!("{e:#}")),
+                pinned: None,
+            }
         });
-        if let Err(e) = write_line(&mut stream, &DaemonReply { error }) {
+        if let Err(e) = write_line(&mut stream, &reply) {
             log::warn!("replying: {e:#}");
         }
     }
 
-    fn handle(&self, request: DaemonRequest) -> Result<()> {
+    fn handle(&self, request: DaemonRequest) -> Result<DaemonReply> {
+        let done = DaemonReply {
+            error: None,
+            pinned: None,
+        };
         match request {
             DaemonRequest::Focus { slot } => {
                 let slot = Slot::parse(&slot).ok_or_else(|| anyhow!("not a slot: {slot}"))?;
                 let _operations = lock(&self.operations);
-                ops::summon(slot, &self.snapshot()?)
+                let pinned = lock(&self.pins).list();
+                ops::summon(slot, &self.snapshot()?, &pinned)?;
+                Ok(done)
             }
             DaemonRequest::Desk { desk, settle } => {
                 let generation = self.desk_generation.fetch_add(1, Ordering::SeqCst) + 1;
@@ -168,12 +184,32 @@ impl Daemon {
                 thread::sleep(Duration::try_from_secs_f64(settle)?);
                 if self.desk_generation.load(Ordering::SeqCst) != generation {
                     log::info!("desk {} superseded by a later one", desk.main);
-                    return Ok(());
+                    return Ok(done);
                 }
                 let _operations = lock(&self.operations);
                 log::info!("placing workspaces on {desk:?}");
-                ops::place_desk(&desk, &self.snapshot()?, false)
+                let snapshot = self.snapshot()?;
+                lock(&self.pins).retain_present(&snapshot.outputs);
+                ops::place_desk(&desk, &snapshot, false)?;
+                Ok(done)
             }
+            DaemonRequest::Pin => {
+                let output = {
+                    let niri = lock(&self.niri);
+                    niri.workspaces
+                        .workspaces
+                        .values()
+                        .find(|ws| ws.is_focused)
+                        .and_then(|ws| ws.output.clone())
+                }
+                .ok_or_else(|| anyhow!("no focused output"))?;
+                let mut pins = lock(&self.pins);
+                let pinned = pins.toggle(&output);
+                log::info!("{output} {}", if pinned { "pinned" } else { "unpinned" });
+                Ok(pins.reply())
+            }
+            // A watching one is served by handle_connection.
+            DaemonRequest::Pinned { .. } => Ok(lock(&self.pins).reply()),
         }
     }
 

@@ -30,8 +30,9 @@ pub fn place_desk(desk: &Desk, snapshot: &Snapshot, dry_run: bool) -> Result<()>
     run_actions(placement.refocus.as_slice(), dry_run)
 }
 
-/// Shows the slot's workspace where it belongs and focuses it.
-pub fn summon(slot: Slot, snapshot: &Snapshot) -> Result<()> {
+/// Shows the slot's workspace where it belongs and focuses it; `pinned` are
+/// the connectors of the pinned outputs.
+pub fn summon(slot: Slot, snapshot: &Snapshot, pinned: &[String]) -> Result<()> {
     let name = slot.workspace_name();
     let focus_only = || {
         run_actions(
@@ -66,6 +67,7 @@ pub fn summon(slot: Slot, snapshot: &Snapshot) -> Result<()> {
         focused_output,
         preference: prefs.get(slot),
         visible_on,
+        pinned,
     });
     log::info!("slot {slot}: {name} to {}", decision.target_output);
     if let Some(description) = &decision.record_preference

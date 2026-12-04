@@ -1,31 +1,38 @@
 //! Places niri's named workspaces on the outputs of the current desk, routes
-//! the workspace keys to the right screen, and binds the layout switch key
-//! outside Emacs.
+//! the workspace keys to the right screen, pins screens out of that routing,
+//! and binds the layout switch key outside Emacs.
 
 mod daemon;
 mod keybindings;
 mod layouts;
 mod niri;
 mod ops;
+mod pins;
 mod placement;
 mod protocol;
 mod routing;
 mod state;
 
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
 use log::LevelFilter;
 
 use crate::niri::{DeskAction, Snapshot};
-use crate::protocol::{DaemonReply, DaemonRequest, ask_daemon};
+use crate::pins::waybar_status;
+use crate::protocol::{DaemonReply, DaemonRequest, ask_daemon, write_line};
 use crate::routing::Slot;
-use crate::state::Desk;
+use crate::state::{Desk, daemon_socket_path};
 
-/// How long `focus` waits for the daemon before focusing on its own.
-const FOCUS_TIMEOUT: Duration = Duration::from_secs(1);
+/// How long `focus`, `pin` and `pinned` wait for the daemon.
+const DAEMON_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// How often `pinned --waybar` tries to reach a daemon that is not there.
+const WAYBAR_RECONNECT_INTERVAL: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Parser)]
 #[command(version, about)]
@@ -36,7 +43,7 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Follow niri's events and serve focus and desk requests.
+    /// Follow niri's events and serve focus, desk and pin requests.
     Daemon {
         /// kanshictl to run when a niri config reload changed the outputs.
         #[arg(long, default_value = "kanshictl")]
@@ -72,6 +79,18 @@ enum Command {
         /// Print the niri actions instead of running them.
         #[arg(long)]
         dry_run: bool,
+    },
+    /// Pin the focused output, or unpin it: slots 6-0 skip a pinned extra
+    /// screen as if it were not there, until it is unpinned, the daemon
+    /// restarts or the output goes away.
+    Pin,
+    /// Print the pinned outputs.
+    Pinned {
+        /// Keep running as a waybar custom module: print its JSON for the
+        /// output in $WAYBAR_OUTPUT_NAME (all outputs without it) on every
+        /// change.
+        #[arg(long)]
+        waybar: bool,
     },
 }
 
@@ -118,6 +137,11 @@ fn main() -> Result<()> {
             settle,
             dry_run,
         ),
+        Command::Pin => pin(),
+        Command::Pinned { waybar: false } => pinned(),
+        Command::Pinned { waybar: true } => {
+            waybar_pins(std::env::var("WAYBAR_OUTPUT_NAME").ok().as_deref())
+        }
     }
 }
 
@@ -127,9 +151,9 @@ fn focus(slot: Slot) -> Result<()> {
     let request = DaemonRequest::Focus {
         slot: slot.to_string(),
     };
-    match ask_daemon(&request, FOCUS_TIMEOUT) {
-        Ok(DaemonReply { error: None }) => return Ok(()),
-        Ok(DaemonReply { error: Some(e) }) => log::warn!("daemon: {e}; focusing in place"),
+    match ask_daemon(&request, DAEMON_TIMEOUT) {
+        Ok(DaemonReply { error: None, .. }) => return Ok(()),
+        Ok(DaemonReply { error: Some(e), .. }) => log::warn!("daemon: {e}; focusing in place"),
         Err(e) => log::warn!("no daemon ({e:#}); focusing in place"),
     }
     DeskAction::FocusWorkspace {
@@ -148,8 +172,8 @@ fn desk(desk: Desk, settle: f64, dry_run: bool) -> Result<()> {
         };
         let timeout = Duration::from_secs_f64(settle) + Duration::from_secs(10);
         match ask_daemon(&request, timeout) {
-            Ok(DaemonReply { error: None }) => return Ok(()),
-            Ok(DaemonReply { error: Some(e) }) => bail!("daemon: {e}"),
+            Ok(DaemonReply { error: None, .. }) => return Ok(()),
+            Ok(DaemonReply { error: Some(e), .. }) => bail!("daemon: {e}"),
             Err(e) => log::info!("no daemon ({e:#}); placing workspaces here"),
         }
         // kanshi runs this right after changing outputs; let clients resize
@@ -158,4 +182,71 @@ fn desk(desk: Desk, settle: f64, dry_run: bool) -> Result<()> {
         std::thread::sleep(Duration::from_secs_f64(settle));
     }
     ops::place_desk(&desk, &Snapshot::query()?, dry_run)
+}
+
+/// The pinned outputs, from the daemon; there is nothing to pin without one.
+fn ask_pinned(request: &DaemonRequest) -> Result<Vec<String>> {
+    match ask_daemon(request, DAEMON_TIMEOUT).context("no daemon")? {
+        DaemonReply { error: Some(e), .. } => bail!("daemon: {e}"),
+        DaemonReply { pinned, .. } => pinned.ok_or_else(|| anyhow!("daemon sent no pins")),
+    }
+}
+
+fn pin() -> Result<()> {
+    ask_pinned(&DaemonRequest::Pin).map(drop)
+}
+
+fn pinned() -> Result<()> {
+    for output in ask_pinned(&DaemonRequest::Pinned { watch: false })? {
+        println!("{output}");
+    }
+    Ok(())
+}
+
+/// Prints a waybar status line whenever it changes. Without a daemon
+/// nothing is pinned; it reconnects when one starts.
+fn waybar_pins(output: Option<&str>) -> Result<()> {
+    let mut stdout = std::io::stdout().lock();
+    let mut shown = None;
+    let mut show = |pinned: &[String]| -> Result<()> {
+        let line = waybar_status(pinned, output).to_string();
+        if shown.as_ref() != Some(&line) {
+            writeln!(stdout, "{line}")?;
+            stdout.flush()?;
+            shown = Some(line);
+        }
+        Ok(())
+    };
+    loop {
+        match watch_pins() {
+            Ok(updates) => {
+                for pinned in updates {
+                    match pinned {
+                        Ok(pinned) => show(&pinned)?,
+                        Err(e) => {
+                            log::info!("watching pins: {e:#}");
+                            break;
+                        }
+                    }
+                }
+            }
+            Err(e) => log::info!("watching pins: {e:#}"),
+        }
+        show(&[])?;
+        std::thread::sleep(WAYBAR_RECONNECT_INTERVAL);
+    }
+}
+
+/// The daemon's pinned outputs now and after every change, until it goes
+/// away.
+fn watch_pins() -> Result<impl Iterator<Item = Result<Vec<String>>>> {
+    let path = daemon_socket_path();
+    let mut stream =
+        UnixStream::connect(&path).with_context(|| format!("connecting to {}", path.display()))?;
+    stream.set_write_timeout(Some(DAEMON_TIMEOUT))?;
+    write_line(&mut stream, &DaemonRequest::Pinned { watch: true })?;
+    Ok(BufReader::new(stream).lines().map(|line| {
+        let reply: DaemonReply = serde_json::from_str(&line?)?;
+        Ok(reply.pinned.unwrap_or_default())
+    }))
 }

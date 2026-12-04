@@ -81,6 +81,11 @@ pub struct RouteInput<'a> {
     pub preference: Option<&'a str>,
     /// Output the slot's workspace is currently shown on, if any.
     pub visible_on: Option<&'a str>,
+    /// Connectors of the pinned outputs. Slots 6-0 treat a pinned extra
+    /// screen as absent: they are not shown on it, and summoning one while
+    /// it is focused routes as from main. A pinned main screen is still
+    /// main.
+    pub pinned: &'a [String],
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -103,7 +108,7 @@ pub fn route(input: &RouteInput) -> Decision {
     let extras: Vec<&Screen> = input
         .screens
         .iter()
-        .filter(|s| s.role != Role::Main)
+        .filter(|s| s.role != Role::Main && !input.pinned.contains(&s.connector))
         .collect();
     if !input.slot.is_aux() || extras.is_empty() {
         return to(main);
@@ -184,6 +189,7 @@ mod tests {
             focused_output: Some(focused),
             preference: None,
             visible_on: None,
+            pinned: &[],
         }
     }
 
@@ -327,6 +333,83 @@ mod tests {
         let screens = dock();
         let mut i = input("0", &screens, "DP-3");
         i.visible_on = Some("DP-3");
+        assert_eq!(route(&i), goes_to("eDP-1"));
+    }
+
+    fn pinned(connectors: &[&str]) -> Vec<String> {
+        connectors.iter().map(|c| c.to_string()).collect()
+    }
+
+    #[test]
+    fn pinned_laptop_sends_aux_0_to_the_portable_until_unpinned() {
+        let screens = dock();
+        let laptop = pinned(&["eDP-1"]);
+        let mut i = input("0", &screens, "DP-3");
+        i.pinned = &laptop;
+        assert_eq!(route(&i), goes_to("DP-1"));
+        // Also when it is shown on the pinned laptop already.
+        i.visible_on = Some("eDP-1");
+        assert_eq!(route(&i), goes_to("DP-1"));
+        i.pinned = &[];
+        assert_eq!(route(&i), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn all_extra_screens_pinned_means_main() {
+        let screens = dock();
+        let both = pinned(&["eDP-1", "DP-1"]);
+        for key in ["6", "9", "0"] {
+            let mut i = input(key, &screens, "DP-3");
+            i.pinned = &both;
+            assert_eq!(route(&i), goes_to("DP-3"));
+        }
+    }
+
+    #[test]
+    fn preference_for_pinned_screen_is_skipped_and_kept() {
+        let screens = dock();
+        let portable = pinned(&["DP-1"]);
+        let mut i = input("7", &screens, "DP-3");
+        i.preference = Some(PORTABLE);
+        i.pinned = &portable;
+        // Not recorded over: the preference is back once unpinned.
+        assert_eq!(route(&i), goes_to("eDP-1"));
+        i.pinned = &[];
+        assert_eq!(route(&i), goes_to("DP-1"));
+    }
+
+    #[test]
+    fn summoned_from_pinned_screen_routes_as_from_main() {
+        let screens = dock();
+        let laptop = pinned(&["eDP-1"]);
+        let mut i = input("6", &screens, "eDP-1");
+        i.pinned = &laptop;
+        assert_eq!(route(&i), goes_to("DP-1"));
+        i.preference = Some(PORTABLE);
+        assert_eq!(route(&i), goes_to("DP-1"));
+        let both = pinned(&["eDP-1", "DP-1"]);
+        i.pinned = &both;
+        assert_eq!(route(&i), goes_to("DP-3"));
+    }
+
+    #[test]
+    fn pinned_screen_is_not_an_empty_screen_to_yield_to() {
+        let mut screens = dock();
+        screens[2].shows_empty = true;
+        let portable = pinned(&["DP-1"]);
+        let mut i = input("6", &screens, "DP-3");
+        i.pinned = &portable;
+        assert_eq!(route(&i), goes_to("eDP-1"));
+    }
+
+    #[test]
+    fn pinned_main_screen_still_takes_main_slots() {
+        let screens = dock();
+        let main = pinned(&["DP-3"]);
+        let mut i = input("1", &screens, "DP-3");
+        i.pinned = &main;
+        assert_eq!(route(&i), goes_to("DP-3"));
+        i.slot = slot("0");
         assert_eq!(route(&i), goes_to("eDP-1"));
     }
 }

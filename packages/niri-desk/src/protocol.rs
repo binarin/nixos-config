@@ -1,5 +1,6 @@
 //! Client-daemon protocol: one JSON request line per connection, answered
-//! with one JSON reply line.
+//! with one JSON reply line; a watching `pinned` request gets another reply
+//! line after every change.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -13,14 +14,27 @@ use crate::state::{Desk, daemon_socket_path};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "request", rename_all = "kebab-case")]
 pub enum DaemonRequest {
-    Focus { slot: String },
-    Desk { desk: Desk, settle: f64 },
+    Focus {
+        slot: String,
+    },
+    Desk {
+        desk: Desk,
+        settle: f64,
+    },
+    /// Pin the focused output, or unpin it.
+    Pin,
+    Pinned {
+        watch: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DaemonReply {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The pinned outputs, in replies to `pin` and `pinned`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned: Option<Vec<String>>,
 }
 
 pub fn write_line<T: Serialize>(stream: &mut UnixStream, value: &T) -> Result<()> {
@@ -78,6 +92,33 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&DaemonRequest::Focus { slot: "7".into() }).unwrap(),
             r#"{"request":"focus","slot":"7"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&DaemonRequest::Pin).unwrap(),
+            r#"{"request":"pin"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&DaemonRequest::Pinned { watch: true }).unwrap(),
+            r#"{"request":"pinned","watch":true}"#
+        );
+    }
+
+    #[test]
+    fn replies_carry_pinned_outputs_only_when_asked() {
+        let reply = DaemonReply {
+            error: None,
+            pinned: Some(vec!["eDP-1".into()]),
+        };
+        assert_eq!(
+            serde_json::to_string(&reply).unwrap(),
+            r#"{"pinned":["eDP-1"]}"#
+        );
+        assert_eq!(
+            serde_json::from_str::<DaemonReply>("{}").unwrap(),
+            DaemonReply {
+                error: None,
+                pinned: None
+            }
         );
     }
 }
