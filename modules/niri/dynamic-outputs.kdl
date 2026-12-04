@@ -133,7 +133,9 @@ output "LG Display 0x06B1 0x002127A1" {
 }
 
 // Portable 15" 4K display; small enough to be laid out like the laptop panel.
-output "Unknown Unknown Unknown" {
+// Its EDID has no make, model or serial, and niri never matches such an
+// output by name ("Unknown Unknown Unknown"), only by connector.
+output "DP-1" {
   // Position and scale: kanshi, in modules/machines/furfur.nix.
 
   layout {
