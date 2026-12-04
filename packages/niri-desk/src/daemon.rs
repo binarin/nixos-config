@@ -1,7 +1,9 @@
-//! The daemon: follows niri's event stream and serves focus and desk
-//! requests on a unix socket.
+//! The daemon: follows niri's event stream, keeps the dynamic binds in line
+//! with the focused window and serves focus and desk requests on a unix
+//! socket.
 
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -12,6 +14,7 @@ use niri_ipc::socket::Socket;
 use niri_ipc::state::{EventStreamState, EventStreamStatePart};
 use niri_ipc::{Event, Request, Response};
 
+use crate::keybindings::{DynamicBindsFile, dynamic_binds, focused_app_id};
 use crate::niri::{Snapshot, geometry, query_outputs};
 use crate::ops;
 use crate::protocol::{DaemonReply, DaemonRequest, read_line, write_line};
@@ -33,7 +36,7 @@ struct Daemon {
     kanshictl: String,
 }
 
-pub fn run(kanshictl: String) -> Result<()> {
+pub fn run(kanshictl: String, dynamic_binds_file: Option<PathBuf>) -> Result<()> {
     let listener = bind()?;
     // Requests wait in the listen queue until the event stream is set up.
     let mut events = Socket::connect().context("connecting to niri")?;
@@ -60,6 +63,7 @@ pub fn run(kanshictl: String) -> Result<()> {
     // The stream starts with the current state, including the last config
     // load, which is not a reload.
     let mut initial_config = true;
+    let mut dynamic_binds_file = dynamic_binds_file.map(DynamicBindsFile::new);
     loop {
         let event = read_event().context("reading niri's event stream")?;
         if let Event::ConfigLoaded { failed } = event {
@@ -70,7 +74,24 @@ pub fn run(kanshictl: String) -> Result<()> {
                 thread::spawn(move || daemon.after_config_reload());
             }
         }
-        lock(&daemon.niri).apply(event);
+        // The first of these, WindowsChanged, comes with the initial state.
+        let focus_may_change = matches!(
+            event,
+            Event::WindowsChanged { .. }
+                | Event::WindowOpenedOrChanged { .. }
+                | Event::WindowClosed { .. }
+                | Event::WindowFocusChanged { .. }
+        );
+        let binds = {
+            let mut niri = lock(&daemon.niri);
+            niri.apply(event);
+            focus_may_change.then(|| dynamic_binds(focused_app_id(niri.windows.windows.values())))
+        };
+        if let (Some(file), Some(binds)) = (&mut dynamic_binds_file, binds)
+            && let Err(e) = file.update(binds)
+        {
+            log::error!("{e:#}");
+        }
     }
 }
 

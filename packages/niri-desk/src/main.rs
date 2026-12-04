@@ -1,7 +1,9 @@
-//! Places niri's named workspaces on the outputs of the current desk, and
-//! routes the workspace keys to the right screen.
+//! Places niri's named workspaces on the outputs of the current desk, routes
+//! the workspace keys to the right screen, and binds the layout switch key
+//! outside Emacs.
 
 mod daemon;
+mod keybindings;
 mod layouts;
 mod niri;
 mod ops;
@@ -10,6 +12,7 @@ mod protocol;
 mod routing;
 mod state;
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Result, bail};
@@ -38,6 +41,10 @@ enum Command {
         /// kanshictl to run when a niri config reload changed the outputs.
         #[arg(long, default_value = "kanshictl")]
         kanshictl: String,
+        /// niri config file to write the layout switch binding
+        /// (Ctrl+Backslash) to while a window other than Emacs is focused.
+        #[arg(long)]
+        dynamic_binds_file: Option<PathBuf>,
     },
     /// Show a slot's workspace on its screen and focus it.
     Focus {
@@ -91,7 +98,10 @@ fn main() -> Result<()> {
         .init();
 
     match cli.command {
-        Command::Daemon { kanshictl } => daemon::run(kanshictl),
+        Command::Daemon {
+            kanshictl,
+            dynamic_binds_file,
+        } => daemon::run(kanshictl, dynamic_binds_file),
         Command::Focus { slot } => focus(slot),
         Command::Desk {
             main,
