@@ -6,7 +6,6 @@
 }:
 let
   selfLib = self.lib.self;
-  niriCargo = builtins.fromTOML (selfLib.read' "packages/niri-dynamic-keybindings/Cargo.toml");
 in
 {
   flake.overlays.niri =
@@ -101,7 +100,6 @@ in
         self.homeModules.swaync
         self.homeModules.wl-kbptr
         self.homeModules.swayidle
-        self.homeModules.niri-dynamic-keybindings
         self.homeModules.niri-desk
         self.homeModules.wprintidle
         self.homeModules.herdr-slice

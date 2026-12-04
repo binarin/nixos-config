@@ -22,8 +22,9 @@ in
     niri-desk = final.callPackage packageFn { };
   };
 
-  # The niri-desk daemon routes the workspace keys (Mod+1..0 in config.kdl)
-  # and places workspaces when kanshi switches desks.
+  # The niri-desk daemon routes the workspace keys (Mod+1..0 in config.kdl),
+  # places workspaces when kanshi switches desks, and writes the layout
+  # switch binding (Ctrl+Backslash) to dynamic-binds.kdl outside Emacs.
   flake.homeModules.niri-desk =
     {
       self',
@@ -50,6 +51,11 @@ in
           default = config.services.kanshi.package;
           description = "kanshi whose kanshictl re-applies the desk after a niri config reload.";
         };
+        dynamicBindsFile = mkOption {
+          type = types.str;
+          default = "${config.xdg.configHome}/niri/dynamic-binds.kdl";
+          description = "niri config file, included by config.kdl, that the daemon writes the layout switch binding to.";
+        };
         systemdTarget = mkOption {
           type = types.str;
           default = config.wayland.systemd.target;
@@ -72,7 +78,7 @@ in
         systemd.user.services.niri-desk = {
           Install.WantedBy = [ cfg.systemdTarget ];
           Unit = {
-            Description = "Route niri workspace keys and place workspaces per desk";
+            Description = "Route niri workspace keys, place workspaces per desk and bind the layout switch key";
             ConditionEnvironment = "NIRI_SOCKET";
             After = [ cfg.systemdTarget ];
             BindsTo = [ cfg.systemdTarget ];
@@ -81,7 +87,14 @@ in
             Type = "simple";
             Restart = "always";
             Environment = [ "RUST_LOG=${cfg.logLevel}" ];
-            ExecStart = "${lib.getExe cfg.package} daemon --kanshictl ${lib.getExe' cfg.kanshiPackage "kanshictl"}";
+            ExecStart = lib.escapeShellArgs [
+              (lib.getExe cfg.package)
+              "daemon"
+              "--kanshictl"
+              (lib.getExe' cfg.kanshiPackage "kanshictl")
+              "--dynamic-binds-file"
+              cfg.dynamicBindsFile
+            ];
           };
         };
       };

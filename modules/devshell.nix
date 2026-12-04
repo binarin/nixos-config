@@ -235,16 +235,6 @@
         '';
       };
 
-      devShells.niri-dynamic-keybindings = pkgs.mkShell {
-        packages = with pkgs; [
-          cargo
-          rustc
-          rust-analyzer
-          clippy
-          rustfmt
-        ];
-      };
-
       devShells.niri-desk = pkgs.mkShell {
         packages = with pkgs; [
           cargo
