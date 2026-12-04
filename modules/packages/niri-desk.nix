@@ -22,10 +22,12 @@ in
     niri-desk = final.callPackage packageFn { };
   };
 
-  # The niri-desk daemon routes the workspace keys (Mod+1..0 in config.kdl),
-  # pins screens out of that routing (Mod+Shift+0, shown in waybar), places
-  # workspaces when kanshi switches desks, and writes the layout switch
-  # binding (Ctrl+Backslash) to dynamic-binds.kdl outside Emacs.
+  # The niri-desk daemon routes the workspace keys (Mod+1..0 in config.kdl)
+  # to the slots PROJECT/n of the current project, switches projects
+  # (Mod+F1..F12, the current one shown in waybar), pins screens out of that
+  # routing (Mod+Shift+0, shown in waybar), places workspaces when kanshi
+  # switches desks, and writes the layout switch binding (Ctrl+Backslash) to
+  # dynamic-binds.kdl outside Emacs.
   flake.homeModules.niri-desk =
     {
       self',
@@ -52,6 +54,15 @@ in
           default = config.services.kanshi.package;
           description = "kanshi whose kanshictl re-applies the desk after a niri config reload.";
         };
+        projects = mkOption {
+          type = types.listOf (types.strMatching "[^/[:space:]]+");
+          # work is a placeholder until the real projects are named.
+          default = [
+            "home"
+            "work"
+          ];
+          description = "Projects by function key: the first is on Mod+F1 and must be home, the twelfth on Mod+F12.";
+        };
         dynamicBindsFile = mkOption {
           type = types.str;
           default = "${config.xdg.configHome}/niri/dynamic-binds.kdl";
@@ -73,11 +84,28 @@ in
         };
       };
       config = lib.mkIf cfg.enable {
+        assertions = [
+          {
+            assertion = cfg.projects != [ ] && lib.head cfg.projects == "home" && lib.length cfg.projects <= 12;
+            message = "services.niri-desk.projects: home first (Mod+F1), at most 12 projects (F1..F12).";
+          }
+          {
+            assertion = lib.allUnique cfg.projects;
+            message = "services.niri-desk.projects: each project once.";
+          }
+        ];
+
         # niri binds and kanshi profiles call it.
         home.packages = [ cfg.package ];
 
-        # A pin on the bar of each pinned output.
         programs.waybar.settings.mainBar = {
+          # The current project, on every bar.
+          modules-left = lib.mkBefore [ "custom/niri-desk-project" ];
+          "custom/niri-desk-project" = {
+            return-type = "json";
+            exec = "${lib.getExe cfg.package} project --waybar";
+          };
+          # A pin on the bar of each pinned output.
           modules-right = lib.mkBefore [ "custom/niri-desk-pin" ];
           "custom/niri-desk-pin" = {
             return-type = "json";
@@ -88,7 +116,7 @@ in
         systemd.user.services.niri-desk = {
           Install.WantedBy = [ cfg.systemdTarget ];
           Unit = {
-            Description = "Route niri workspace keys, place workspaces per desk and bind the layout switch key";
+            Description = "Route niri workspace keys per project, place workspaces per desk and bind the layout switch key";
             ConditionEnvironment = "NIRI_SOCKET";
             After = [ cfg.systemdTarget ];
             BindsTo = [ cfg.systemdTarget ];
@@ -97,14 +125,20 @@ in
             Type = "simple";
             Restart = "always";
             Environment = [ "RUST_LOG=${cfg.logLevel}" ];
-            ExecStart = lib.escapeShellArgs [
-              (lib.getExe cfg.package)
-              "daemon"
-              "--kanshictl"
-              (lib.getExe' cfg.kanshiPackage "kanshictl")
-              "--dynamic-binds-file"
-              cfg.dynamicBindsFile
-            ];
+            ExecStart = lib.escapeShellArgs (
+              [
+                (lib.getExe cfg.package)
+                "daemon"
+                "--kanshictl"
+                (lib.getExe' cfg.kanshiPackage "kanshictl")
+                "--dynamic-binds-file"
+                cfg.dynamicBindsFile
+              ]
+              ++ lib.concatMap (project: [
+                "--project"
+                project
+              ]) cfg.projects
+            );
           };
         };
       };

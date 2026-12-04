@@ -144,6 +144,15 @@ window#waybar {
     color: {{ zenburn.green_plus_2 }};
 }
 
+#custom-niri-desk-project {
+    border-radius: 5px;
+    margin: 1px 2px;
+    padding: 0 0.5em;
+    font-weight: bold;
+    background: {{ zenburn.bg_plus_1 }};
+    color: {{ zenburn.yellow }};
+}
+
 #custom-niri-desk-pin {
     border-radius: 5px;
     margin: 1px 2px;

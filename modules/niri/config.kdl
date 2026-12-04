@@ -371,12 +371,12 @@ window-rule {
 
 window-rule {
   match app-id="google-chrome" at-startup=true
-  open-on-workspace "misc"
+  open-on-workspace "home/3"
 }
 
 window-rule {
   match app-id="firefox" at-startup=true
-  open-on-workspace "browser"
+  open-on-workspace "home/4"
 }
 
 
@@ -384,13 +384,13 @@ window-rule {
 
 // window-rule {
 //   match app-id="foot" at-startup=true
-//   open-on-workspace "terminal"
+//   open-on-workspace "home/1"
 // }
 
 
 window-rule {
   match app-id="emacs" at-startup=true
-  open-on-workspace "emacs"
+  open-on-workspace "home/2"
 }
 
 window-rule {
@@ -610,33 +610,51 @@ binds {
   // For example, with 2 workspaces + 1 empty, indices 3, 4, 5 and so on
   // will all refer to the 3rd workspace.
   //
-  // niri-desk first moves the workspace to its screen: slots 1-5 to the
-  // main screen, 6-0 to an extra one. Plain focus-workspace while niri-desk
-  // is not installed.
-  Mod+1 { spawn-sh "niri-desk focus 1 || niri msg action focus-workspace terminal"; }
-  Mod+2 { spawn-sh "niri-desk focus 2 || niri msg action focus-workspace emacs"; }
-  Mod+3 { spawn-sh "niri-desk focus 3 || niri msg action focus-workspace misc"; }
-  Mod+4 { spawn-sh "niri-desk focus 4 || niri msg action focus-workspace browser"; }
-  Mod+5 { spawn-sh "niri-desk focus 5 || niri msg action focus-workspace comms"; }
-  Mod+6 { spawn-sh "niri-desk focus 6 || niri msg action focus-workspace aux-6"; }
-  Mod+7 { spawn-sh "niri-desk focus 7 || niri msg action focus-workspace aux-7"; }
-  Mod+8 { spawn-sh "niri-desk focus 8 || niri msg action focus-workspace aux-8"; }
-  Mod+9 { spawn-sh "niri-desk focus 9 || niri msg action focus-workspace aux-9"; }
-  Mod+0 { spawn-sh "niri-desk focus 0 || niri msg action focus-workspace aux-0"; }
+  // Slot n of the current project, workspace PROJECT/n: niri-desk first
+  // moves it to its screen (slots 1-5 to the main screen, 6-0 to an extra
+  // one), or creates it there. Plain focus-workspace home/n while niri-desk
+  // is not running.
+  Mod+1 { spawn-sh "niri-desk focus 1 || niri msg action focus-workspace home/1"; }
+  Mod+2 { spawn-sh "niri-desk focus 2 || niri msg action focus-workspace home/2"; }
+  Mod+3 { spawn-sh "niri-desk focus 3 || niri msg action focus-workspace home/3"; }
+  Mod+4 { spawn-sh "niri-desk focus 4 || niri msg action focus-workspace home/4"; }
+  Mod+5 { spawn-sh "niri-desk focus 5 || niri msg action focus-workspace home/5"; }
+  Mod+6 { spawn-sh "niri-desk focus 6 || niri msg action focus-workspace home/6"; }
+  Mod+7 { spawn-sh "niri-desk focus 7 || niri msg action focus-workspace home/7"; }
+  Mod+8 { spawn-sh "niri-desk focus 8 || niri msg action focus-workspace home/8"; }
+  Mod+9 { spawn-sh "niri-desk focus 9 || niri msg action focus-workspace home/9"; }
+  Mod+0 { spawn-sh "niri-desk focus 0 || niri msg action focus-workspace home/0"; }
   // Pin the focused screen, or unpin it: slots 6-0 skip a pinned extra
   // screen as if it were not there. Waybar shows a pin on its bar. Does
   // nothing without the niri-desk daemon.
   Mod+Shift+0 { spawn "niri-desk" "pin"; }
-  Mod+Ctrl+1 { move-column-to-workspace "terminal"; }
-  Mod+Ctrl+2 { move-column-to-workspace "emacs"; }
-  Mod+Ctrl+3 { move-column-to-workspace "misc"; }
-  Mod+Ctrl+4 { move-column-to-workspace "browser"; }
-  Mod+Ctrl+5 { move-column-to-workspace "comms"; }
-  Mod+Ctrl+6 { move-column-to-workspace "aux-6"; }
-  Mod+Ctrl+7 { move-column-to-workspace "aux-7"; }
-  Mod+Ctrl+8 { move-column-to-workspace "aux-8"; }
-  Mod+Ctrl+9 { move-column-to-workspace "aux-9"; }
-  Mod+Ctrl+0 { move-column-to-workspace "aux-0"; }
+  // Move the focused column to slot n of the current project, created
+  // where Mod+n would show it; to home/n while niri-desk is not running.
+  Mod+Ctrl+1 { spawn-sh "niri-desk move-column 1 || niri msg action move-column-to-workspace home/1"; }
+  Mod+Ctrl+2 { spawn-sh "niri-desk move-column 2 || niri msg action move-column-to-workspace home/2"; }
+  Mod+Ctrl+3 { spawn-sh "niri-desk move-column 3 || niri msg action move-column-to-workspace home/3"; }
+  Mod+Ctrl+4 { spawn-sh "niri-desk move-column 4 || niri msg action move-column-to-workspace home/4"; }
+  Mod+Ctrl+5 { spawn-sh "niri-desk move-column 5 || niri msg action move-column-to-workspace home/5"; }
+  Mod+Ctrl+6 { spawn-sh "niri-desk move-column 6 || niri msg action move-column-to-workspace home/6"; }
+  Mod+Ctrl+7 { spawn-sh "niri-desk move-column 7 || niri msg action move-column-to-workspace home/7"; }
+  Mod+Ctrl+8 { spawn-sh "niri-desk move-column 8 || niri msg action move-column-to-workspace home/8"; }
+  Mod+Ctrl+9 { spawn-sh "niri-desk move-column 9 || niri msg action move-column-to-workspace home/9"; }
+  Mod+Ctrl+0 { spawn-sh "niri-desk move-column 0 || niri msg action move-column-to-workspace home/0"; }
+  // Switch the project: every screen that is not pinned shows the
+  // project's slot it showed last. The projects per key are
+  // services.niri-desk.projects; F1 is home. Nothing without niri-desk.
+  Mod+F1 { spawn "niri-desk" "switch-project" "1"; }
+  Mod+F2 { spawn "niri-desk" "switch-project" "2"; }
+  Mod+F3 { spawn "niri-desk" "switch-project" "3"; }
+  Mod+F4 { spawn "niri-desk" "switch-project" "4"; }
+  Mod+F5 { spawn "niri-desk" "switch-project" "5"; }
+  Mod+F6 { spawn "niri-desk" "switch-project" "6"; }
+  Mod+F7 { spawn "niri-desk" "switch-project" "7"; }
+  Mod+F8 { spawn "niri-desk" "switch-project" "8"; }
+  Mod+F9 { spawn "niri-desk" "switch-project" "9"; }
+  Mod+F10 { spawn "niri-desk" "switch-project" "10"; }
+  Mod+F11 { spawn "niri-desk" "switch-project" "11"; }
+  Mod+F12 { spawn "niri-desk" "switch-project" "12"; }
 
   // Alternatively, there are commands to move just a single window:
   // Mod+Ctrl+1 { move-window-to-workspace 1; }
@@ -757,13 +775,11 @@ recent-windows {
     }
 }
 
-workspace "terminal"
-workspace "emacs"
-workspace "misc"
-workspace "browser"
-workspace "comms"
-workspace "aux-6"
-workspace "aux-7"
-workspace "aux-8"
-workspace "aux-9"
-workspace "aux-0"
+// Slots of the home project that startup window rules open on; niri-desk
+// creates the other PROJECT/n workspaces on demand and removes them once
+// empty and not shown. It renames workspaces with the names from before
+// projects (terminal, emacs, misc, browser, comms, aux-6..aux-0) to
+// home/1..home/0 in place.
+workspace "home/2"
+workspace "home/3"
+workspace "home/4"
