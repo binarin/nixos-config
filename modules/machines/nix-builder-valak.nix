@@ -69,10 +69,6 @@ in
               mountPoint = "/nix";
               size = "512G";
             }
-            {
-              mountPoint = "/var/lib/private/gitea-runner";
-              size = "32G";
-            }
           ];
         };
       };
