@@ -193,11 +193,11 @@
         "zwanenzang": "zwanenzang"
       },
       "locked": {
-        "lastModified": 1796305713,
-        "narHash": "sha256-cX54aLimfvNc39i6GIliP90lAUwiH7y+51oDJ9g1ZOM=",
+        "lastModified": 1796376577,
+        "narHash": "sha256-dJP8alScPisZiJV0WNeiAlvrfyhzXq/ff1Q5m9TIY7o=",
         "owner": "binarin",
         "repo": "swan-lake-common",
-        "rev": "4287a29599c0db9509745e7466575427287b0358",
+        "rev": "0b2022f0477a3915ec0ef0a1106d2bae5942613a",
         "type": "github"
       },
       "original": {
