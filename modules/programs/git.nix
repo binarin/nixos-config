@@ -6,12 +6,24 @@ in
   flake.homeModules.git =
     {
       pkgs,
+      lib,
       config,
       osConfig,
       ...
     }:
     {
       key = "nixos-config.modules.home.git";
+
+      options.nixos-config.git.preferSsh = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Rewrite https://forgejo.lynx-lizard.ts.net/ and https://github.com/
+          URLs to SSH (git@host:) for fetch and push. Repositories and
+          trackers keep their HTTPS spelling; only the transport changes.
+          For desktops with an SSH key; agent hosts use HTTPS with a token.
+        '';
+      };
 
       config = {
         home.shellAliases = {
@@ -55,6 +67,10 @@ in
                 insteadOf = "fj:";
                 pushInsteadOf = "fj:";
               };
+            }
+            // lib.optionalAttrs config.nixos-config.git.preferSsh {
+              "git@forgejo.lynx-lizard.ts.net:".insteadOf = "https://forgejo.lynx-lizard.ts.net/";
+              "git@github.com:".insteadOf = "https://github.com/";
             };
             commit.verbose = true;
             commit.template = "${selfLib.file "git-commit-template.txt"}";

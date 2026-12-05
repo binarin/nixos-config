@@ -274,6 +274,7 @@ in
       home.sessionVariables.CHROME_PROXY = "socks5://localhost:3128";
 
       binarin-ssh.viaMurmur = true;
+      nixos-config.git.preferSsh = true;
 
       # Cap the user app.slice (parent of app-shitty_shit.slice and
       # app-herdr.slice) at 70% soft / 75% hard of physical memory, leaving
