@@ -66,7 +66,8 @@
         inputs.common.homeModules.ai-tools
         self.homeModules.pi-agent-config
         inputs.common.homeModules.direnv
-        self.homeModules.interactive-cli
+        inputs.common.homeModules.interactive-cli
+        self.homeModules.interactive-cli-local
         self.homeModules.sops
         self.homeModules.gnupg
         inputs.common.homeModules.binarin-nix-dev

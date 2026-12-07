@@ -31,7 +31,6 @@ let
     self.overlays.waybar-org-clock
     self.overlays.wprintidle-c
     self.overlays.brownnoise
-    self.overlays.git-crypt-patched
 
     self.overlays.foot-no-strip-file-url
 

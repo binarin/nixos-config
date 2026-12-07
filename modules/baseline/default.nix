@@ -31,7 +31,7 @@ in
           self.nixosModules.emacs
           inputs.common.nixosModules.eternal-terminal
           inputs.common.nixosModules.git
-          self.nixosModules.interactive-cli
+          inputs.common.nixosModules.interactive-cli
           self.nixosModules.inventory
           self.nixosModules.monitored
           self.nixosModules.nix

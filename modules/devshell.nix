@@ -65,7 +65,7 @@
       ncfRuntimeDeps = with pkgs; [
         nix-output-monitor # nom for nicer build output
         git
-        git-crypt-patched
+        inputs'.common.packages.git-crypt-patched
         openssh # ssh-keygen
         age # age-keygen
         sops

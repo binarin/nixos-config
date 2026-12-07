@@ -162,7 +162,8 @@ in
         inputs.common.homeModules.binarin-zsh
         self.homeModules.binarin-baseline
         self.homeModules.standalone-home-manager-zsh
-        self.homeModules.interactive-cli
+        inputs.common.homeModules.interactive-cli
+        self.homeModules.interactive-cli-local
         self.homeModules.git
         inputs.common.homeModules.claude-code
         inputs.common.homeModules.pi-coding-agent
