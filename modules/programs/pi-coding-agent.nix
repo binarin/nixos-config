@@ -12,10 +12,12 @@
     }:
     let
       # No output indent and no code-block indent, so text selected in pi's
-      # fullscreen view copies without extra leading spaces (SL-245).
+      # fullscreen view copies without extra leading spaces (SL-245). OSC 8
+      # hyperlinks on: pi does not detect foot's support for them.
       piSettings = {
         outputPad = 0;
         markdown.codeBlockIndent = "";
+        terminal.hyperlinks = true;
       };
 
       # pi rewrites settings.json itself (/model, changelog tracking), so a
