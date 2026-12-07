@@ -16,26 +16,8 @@
         inputs.common.nixosModules.age-encryption
         inputs.common.nixosModules.ai-tools
         inputs.common.nixosModules.devenv
+        inputs.common.nixosModules.binarin-workstation
       ];
-
-      users.users.binarin.extraGroups = [
-        "dialout"
-        "docker"
-        "i2c"
-        "libvirtd"
-        "lxd"
-        "networkmanager"
-        "plugdev" # QMK
-        "transmission"
-        "tss" # for TPM2
-        "users"
-        "vboxusers"
-        "video"
-        "wheel"
-        "wireshark"
-      ];
-
-      hardware.keyboard.qmk.enable = true;
 
       # Two definitions rather than a wrapper importing common's module, so both
       # stay at the same import depth and the merged lists keep their order.
