@@ -1,7 +1,7 @@
 { self, inputs, ... }:
 {
   flake.nixosModules.binarin-workstation =
-    { ... }:
+    { lib, ... }:
     {
       key = "nixos-config.modules.nixos.binarin-workstation";
 
@@ -37,7 +37,12 @@
 
       hardware.keyboard.qmk.enable = true;
 
-      home-manager.users.binarin = self.homeModules.binarin-workstation;
+      # Two definitions rather than a wrapper importing common's module, so both
+      # stay at the same import depth and the merged lists keep their order.
+      home-manager.users.binarin = lib.mkMerge [
+        inputs.common.homeModules.binarin-workstation
+        self.homeModules.binarin-workstation
+      ];
 
       # nixpkgs.config.permittedInsecurePackages = [
       #   "qtwebengine-5.15.19"
@@ -59,6 +64,9 @@
     {
       key = "nixos-config.modules.home.binarin-workstation";
 
+      # The git identity, persisted state and the alt-1 ssh agent are in
+      # common's binarin-workstation, which the NixOS module above defines
+      # beside this one.
       imports = [
         self.homeModules.impermanence
         self.homeModules.git
@@ -85,13 +93,6 @@
         self.homeModules.firefox
       ]);
 
-      programs.git = {
-        settings.user = {
-          name = "Alexey Lebedeff";
-          email = "binarin@binarin.info";
-        };
-      };
-
       home.packages = with pkgs; [
         ksso
         klaude
@@ -104,47 +105,6 @@
         bleeding.forgejo-cli
         inputs'.niks3.packages.niks3
       ];
-
-      impermanence.local-files = [
-      ];
-
-      impermanence.local-directories = [
-        ".cache/nix"
-        ".local/state/home-manager"
-        ".local/state/nix"
-        ".local/share/forgejo-cli"
-      ];
-
-      impermanence.persist-files = [
-        {
-          file = ".git-credentials";
-          method = "symlink";
-        }
-      ];
-
-      impermanence.persist-directories = [
-        "personal-workspace"
-        "org"
-        "annex"
-        "finance"
-        ".ssh"
-        ".local/share/gopass"
-        ".config/gopass"
-        ".config/qmk"
-        ".config/swl"
-      ];
-
-      systemd.user.services.ssh-agent-alt-1 = {
-        Install.WantedBy = [ "default.target" ];
-        Unit = {
-          Description = "SSH authentication agent - alternative no. 1";
-          Documentation = "man:ssh-agent(1)";
-        };
-        Service = {
-          ExecStart = "${lib.getExe' pkgs.openssh "ssh-agent"} -D -a %h/.ssh/ssh-agent-alt-1.socket";
-          SuccessExitStatus = 2;
-        };
-      };
 
       # Holds only the murmur login certificate (swan-lake's `ssh-ca-profile
       # murmur`); used to log in to murmur and never forwarded.
