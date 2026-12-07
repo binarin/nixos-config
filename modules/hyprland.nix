@@ -71,7 +71,7 @@ in
       imports = [
         self.homeModules.waybar
         self.homeModules.wayland
-        self.modules.generic.zenburn
+        inputs.common.modules.generic.zenburn
       ];
 
       config = {

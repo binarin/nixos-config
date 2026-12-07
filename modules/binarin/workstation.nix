@@ -9,7 +9,7 @@
         self.nixosModules.binarin-baseline
         self.nixosModules.home-manager
         self.nixosModules.impermanence
-        self.nixosModules.stylix
+        inputs.common.nixosModules.stylix
         self.nixosModules.gnupg
         self.nixosModules.emacs
         inputs.common.nixosModules.binarin-nix-dev

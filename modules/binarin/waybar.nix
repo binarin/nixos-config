@@ -1,5 +1,6 @@
 {
   self,
+  inputs,
   config,
   ...
 }:
@@ -17,8 +18,8 @@ in
     {
       key = "nixos-config.modules.home.waybar";
       imports = [
-        self.modules.generic.zenburn
-        self.homeModules.stylix
+        inputs.common.modules.generic.zenburn
+        inputs.common.homeModules.stylix
       ];
 
       options = {

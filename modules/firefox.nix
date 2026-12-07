@@ -1,4 +1,4 @@
-{ self, ... }:
+{ self, inputs, ... }:
 let
   selfLib = self.lib.self;
 in
@@ -48,7 +48,7 @@ in
     {
       key = "nixos-config.modules.home.firefox";
       imports = [
-        self.homeModules.stylix
+        inputs.common.homeModules.stylix
       ];
 
       config = {

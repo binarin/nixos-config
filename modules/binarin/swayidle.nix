@@ -1,4 +1,4 @@
-{ self, ... }:
+{ self, inputs, ... }:
 {
   flake.nixosModules.swayidle =
     { ... }:
@@ -19,7 +19,7 @@
       key = "nixos-config.modules.home.swayidle";
 
       imports = [
-        self.homeModules.stylix
+        inputs.common.homeModules.stylix
       ];
 
       options = {
