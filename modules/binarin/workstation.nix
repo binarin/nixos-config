@@ -80,7 +80,8 @@
         self.homeModules.wezterm
         self.homeModules.foot
         self.homeModules.fonts
-        self.homeModules.syncthing
+        inputs.common.homeModules.syncthing
+        self.homeModules.syncthing-local
         self.homeModules.firefox
       ]);
 

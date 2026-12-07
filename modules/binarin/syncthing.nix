@@ -1,31 +1,19 @@
-{ self, inputs, ... }:
+{ self, ... }:
 {
-  flake.homeModules.syncthing =
+  # This repo's settings for common's syncthing: the GUI password from sops and
+  # the devices and folders. Import it beside that module (not as a wrapper,
+  # which would reorder the merged impermanence lists).
+  flake.homeModules.syncthing-local =
     { config, ... }:
     {
-      key = "nixos-config.modules.home.syncthing";
+      key = "nixos-config.modules.home.syncthing-local";
 
-      imports = [
-        self.homeModules.impermanence
-      ];
+      imports = [ self.homeModules.sops ];
 
       sops.secrets."syncthing-ui-password" = { };
 
-      impermanence.persist-directories = [
-        ".local/state/syncthing"
-      ];
-
-      impermanence.persist-files = [
-        ".config/syncthingtray.ini"
-      ];
-
       services.syncthing = {
-        enable = true;
-        # tray.enable = true;
-        guiCredentials = {
-          username = "binarin";
-          passwordFile = config.sops.secrets."syncthing-ui-password".path;
-        };
+        guiCredentials.passwordFile = config.sops.secrets."syncthing-ui-password".path;
         settings = {
           devices = {
             pixel8.id = "ROLQIQ6-OEAMVJA-KRM4IDA-KOGUXR6-RZW3LRR-C6VZSAF-LZL5ZEV-PWAQTQL";
