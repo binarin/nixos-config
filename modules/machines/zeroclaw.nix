@@ -137,7 +137,7 @@ in
       home-manager.users.binarin = { pkgs, ... }: {
         imports = [
           self.homeModules.binarin-tmux
-          self.homeModules.binarin-direnv
+          inputs.common.homeModules.binarin-direnv
           self.homeModules.pi-coding-agent
           self.homeModules.codex
         ];

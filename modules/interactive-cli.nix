@@ -58,7 +58,7 @@ in
 
       imports = [
         inputs.nix-index-database.homeModules.nix-index
-        self.homeModules.direnv
+        inputs.common.homeModules.direnv
         # self.homeModules.trezor-agent
         self.homeModules.binarin-ssh
         self.homeModules.emacs

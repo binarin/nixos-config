@@ -23,7 +23,7 @@
 
       imports = [
         self.homeModules.impermanence
-        self.homeModules.claude-completion
+        inputs.common.homeModules.claude-completion
         self.homeModules.claude-code
         self.homeModules.codex
         self.homeModules.pi-coding-agent

@@ -29,7 +29,7 @@ in
 
           self.nixosModules.ci
           self.nixosModules.emacs
-          self.nixosModules.eternal-terminal
+          inputs.common.nixosModules.eternal-terminal
           self.nixosModules.git
           self.nixosModules.interactive-cli
           self.nixosModules.inventory

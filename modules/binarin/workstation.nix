@@ -13,9 +13,9 @@
         self.nixosModules.gnupg
         self.nixosModules.emacs
         inputs.common.nixosModules.binarin-nix-dev
-        self.nixosModules.age-encryption
+        inputs.common.nixosModules.age-encryption
         self.nixosModules.ai-tools
-        self.nixosModules.devenv
+        inputs.common.nixosModules.devenv
       ];
 
       users.users.binarin.extraGroups = [
@@ -64,12 +64,12 @@
         self.homeModules.git
         self.homeModules.emacs
         self.homeModules.ai-tools
-        self.homeModules.direnv
+        inputs.common.homeModules.direnv
         self.homeModules.interactive-cli
         self.homeModules.sops
         self.homeModules.gnupg
         inputs.common.homeModules.binarin-nix-dev
-        self.homeModules.age-encryption
+        inputs.common.homeModules.age-encryption
         self.homeModules.desktop-essentials
       ]
       ++ (lib.optionals osConfig.services.graphical-desktop.enable [

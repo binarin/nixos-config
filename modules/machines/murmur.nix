@@ -231,7 +231,7 @@ in
         self.homeModules.firefox
         self.homeModules.niri
         self.homeModules.niri-kanshi
-        self.homeModules.direnv
+        inputs.common.homeModules.direnv
         self.homeModules.xdg-autostart
         self.homeModules.binarin-baseline
         self.homeModules.binarin-ssh
