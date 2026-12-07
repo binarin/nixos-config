@@ -45,7 +45,7 @@ in
         inputs.common.nixosModules.microsoft-surface
 
         inputs.common.nixosModules.kanata
-        self.nixosModules.niri
+        inputs.common.nixosModules.niri
         self.nixosModules.firefox
         inputs.common.nixosModules.bluetooth
         self.nixosModules.binarin-workstation
@@ -225,7 +225,7 @@ in
       imports = [
         inputs.common.homeModules.herdr-app
         inputs.common.homeModules.swl
-        self.homeModules.niri-kanshi
+        inputs.common.homeModules.niri-kanshi
       ];
 
       programs.herdr-app.instances = {

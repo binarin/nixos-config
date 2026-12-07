@@ -37,7 +37,8 @@ let
     self.overlays.immich-stack
     self.overlays.imageio-pillow
 
-    self.overlays.niri
+    # bootstrap: drop after common relock
+    (inputs.common.overlays.niri or (_final: _prev: { }))
   ];
 
 in

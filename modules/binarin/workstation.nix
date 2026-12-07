@@ -83,7 +83,8 @@
         inputs.common.homeModules.desktop-essentials
       ]
       ++ (lib.optionals osConfig.services.graphical-desktop.enable [
-        self.homeModules.niri
+        self.homeModules.niri-local
+        inputs.common.homeModules.niri
         # self.homeModules.hyprland
         inputs.common.homeModules.wezterm
         inputs.common.homeModules.foot

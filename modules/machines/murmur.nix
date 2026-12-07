@@ -230,8 +230,9 @@ in
         inputs.common.homeModules.foot
         self.homeModules.smart-browser-chooser
         inputs.common.homeModules.firefox
-        self.homeModules.niri
-        self.homeModules.niri-kanshi
+        self.homeModules.niri-local
+        inputs.common.homeModules.niri
+        inputs.common.homeModules.niri-kanshi
         inputs.common.homeModules.direnv
         inputs.common.homeModules.xdg-autostart
         self.homeModules.binarin-baseline
