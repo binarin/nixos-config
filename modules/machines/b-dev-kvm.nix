@@ -29,6 +29,11 @@ let
       sops.defaultSopsFile = selfLib.file' "secrets/git-identity.yaml";
       sops.age.keyFile = "/var/lib/sops-nix/key.txt";
 
+      # Booking's provisioning owns /run/secrets here, and sops-install-secrets
+      # deletes whatever non-symlink sits at its symlinkPath, so stay clear.
+      sops.symlinkPath = "/run/sops-secrets";
+      sops.secretsMountPoint = "/run/sops-secrets.d";
+
       # Numeric uid/gid, not owner/group names: allebedev is an LDAP/SSSD
       # user and is absent from /etc/passwd. sops-install-secrets is a Go
       # binary whose user.Lookup parses /etc/passwd directly and never
@@ -145,6 +150,7 @@ in
   flake.homeModules.b-dev-kvm-configuration =
     {
       config,
+      osConfig,
       lib,
       pkgs,
       inputs',
@@ -165,7 +171,7 @@ in
       programs.ssh.enable = lib.mkForce false;
 
       programs.git.includes = [
-        { path = "/run/secrets/gitconfig-secret"; }
+        { path = osConfig.sops.secrets.gitconfig-secret.path; }
       ];
       programs.git.lfs.enable = true;
       programs.git.settings.credential.helper = "cache --timeout 691200";

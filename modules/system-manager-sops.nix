@@ -14,7 +14,9 @@
         inherit cfg;
         inherit (pkgs) writeTextFile;
       };
-      manifest = manifestFor "" cfg.secrets cfg.templates { };
+      manifest = manifestFor "" cfg.secrets cfg.templates {
+        inherit (cfg) symlinkPath secretsMountPoint;
+      };
 
       pathNotInStore = lib.mkOptionType {
         name = "pathNotInStore";
@@ -45,7 +47,7 @@
             name = lib.mkOption {
               type = lib.types.str;
               default = config._module.args.name;
-              description = "Name of the file used in /run/secrets.";
+              description = "Name of the file used in sops.symlinkPath.";
             };
             key = lib.mkOption {
               type = lib.types.str;
@@ -54,7 +56,7 @@
             };
             path = lib.mkOption {
               type = lib.types.str;
-              default = "/run/secrets/${config.name}";
+              default = "${cfg.symlinkPath}/${config.name}";
               description = "Path where secrets are symlinked to.";
             };
             format = lib.mkOption {
@@ -126,7 +128,7 @@
             };
             path = lib.mkOption {
               type = lib.types.singleLineStr;
-              default = "/run/secrets/rendered/${config.name}";
+              default = "${cfg.symlinkPath}/rendered/${config.name}";
               description = "Path where the rendered file will be placed.";
             };
             content = lib.mkOption {
@@ -201,6 +203,18 @@
           });
           default = { };
           visible = false;
+        };
+
+        symlinkPath = lib.mkOption {
+          type = lib.types.str;
+          default = "/run/secrets";
+          description = "Symlink to the current secrets generation; default parent of secret and template paths.";
+        };
+
+        secretsMountPoint = lib.mkOption {
+          type = lib.types.str;
+          default = "/run/secrets.d";
+          description = "Mount point holding the secrets generations.";
         };
 
         defaultSopsFile = lib.mkOption {
