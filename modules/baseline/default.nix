@@ -14,7 +14,7 @@ in
       pkgs,
       inventoryHostName,
       specialArgs,
-      self',
+      inputs',
       ...
     }:
     {
@@ -79,7 +79,7 @@ in
         apg
         net-tools # netstat
         dysk
-        self'.packages.nix-store-edit
+        inputs'.common.packages.nix-store-edit
         bpftrace
       ];
 
