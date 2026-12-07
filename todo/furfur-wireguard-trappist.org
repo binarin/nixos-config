@@ -13,7 +13,7 @@ todos, commit messages or module defaults.
 
 * Implementation
 
-** Module: =modules/wireguard-trappist.nix= (=nixos-config.wireguard-trappist=)
+** Module: swan-lake-common =modules/wireguard-trappist.nix= (=swanLake.wireguardTrappist=)
 
 Enabled only on furfur for now (one line in =modules/machines/furfur.nix=).
 The module declares five sops secrets and feeds them to

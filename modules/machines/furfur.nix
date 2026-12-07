@@ -39,7 +39,7 @@ in
 
         inputs.common.nixosModules.systemd-boot
         self.nixosModules.tailscale
-        self.nixosModules.wireguard-trappist
+        inputs.common.nixosModules.wireguard-trappist
         self.nixosModules.impure-nix-setup
 
         inputs.common.nixosModules.microsoft-surface
@@ -59,7 +59,7 @@ in
 
       services.meshcentral.enable = true;
       services.avahi.enable = true;
-      nixos-config.wireguard-trappist.enable = true;
+      swanLake.wireguardTrappist.enable = true;
       nixos-config.export-metrics.enable = true;
       home-manager.users.binarin = self.homeModules.furfur-binarin;
 
