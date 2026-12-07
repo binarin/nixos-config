@@ -46,7 +46,7 @@ in
 
       imports = [
         self.nixosModules.baseline
-        self.nixosModules.systemd-boot
+        inputs.common.nixosModules.systemd-boot
         inputs.disko.nixosModules.disko
         inputs.arion.nixosModules.arion
         "${self}/my-machines/qdevice/disko.nix"

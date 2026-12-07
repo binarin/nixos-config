@@ -37,17 +37,17 @@ in
         self.nixosModules.impermanence
         inputs.disko.nixosModules.disko
 
-        self.nixosModules.systemd-boot
+        inputs.common.nixosModules.systemd-boot
         self.nixosModules.tailscale
         self.nixosModules.wireguard-trappist
         self.nixosModules.impure-nix-setup
 
-        self.nixosModules.microsoft-surface
+        inputs.common.nixosModules.microsoft-surface
 
-        self.nixosModules.kanata
+        inputs.common.nixosModules.kanata
         self.nixosModules.niri
         self.nixosModules.firefox
-        self.nixosModules.bluetooth
+        inputs.common.nixosModules.bluetooth
         self.nixosModules.binarin-workstation
         self.nixosModules.binarin-podman
         self.nixosModules.binarin-nix-dev

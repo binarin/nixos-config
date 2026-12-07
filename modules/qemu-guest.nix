@@ -1,5 +1,9 @@
 # modules/qemu-guest.nix
-{ self, config, ... }:
+{
+  inputs,
+  config,
+  ...
+}:
 let
   flakeConfig = config;
 in
@@ -16,7 +20,7 @@ in
 
       imports = [
         (modulesPath + "/profiles/qemu-guest.nix")
-        self.nixosModules.systemd-boot
+        inputs.common.nixosModules.systemd-boot
       ];
 
       options.nixos-config.qemu-guest.proxmox = {

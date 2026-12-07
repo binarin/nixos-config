@@ -29,7 +29,7 @@
         "${self}/my-machines/claude-nixos-config/disko.nix"
         self.nixosModules.baseline
         inputs.disko.nixosModules.disko
-        self.nixosModules.systemd-boot
+        inputs.common.nixosModules.systemd-boot
         self.nixosModules.impermanence
         self.nixosModules.qemu-guest
         self.nixosModules.impure-nix-setup

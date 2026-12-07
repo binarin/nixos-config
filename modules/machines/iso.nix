@@ -33,9 +33,9 @@ in
         "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/channel.nix"
 
         self.nixosModules.baseline
-        self.nixosModules.microsoft-surface
+        inputs.common.nixosModules.microsoft-surface
         self.nixosModules.sshd
-        self.nixosModules.kanata
+        inputs.common.nixosModules.kanata
         self.nixosModules.large-console-fonts
       ];
 
