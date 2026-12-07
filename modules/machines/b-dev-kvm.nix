@@ -164,8 +164,8 @@ in
         self.homeModules.standalone-home-manager-zsh
         self.homeModules.interactive-cli
         self.homeModules.git
-        self.homeModules.claude-code
-        self.homeModules.pi-coding-agent
+        inputs.common.homeModules.claude-code
+        inputs.common.homeModules.pi-coding-agent
       ];
 
       programs.ssh.enable = lib.mkForce false;

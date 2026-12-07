@@ -138,8 +138,8 @@ in
         imports = [
           self.homeModules.binarin-tmux
           inputs.common.homeModules.binarin-direnv
-          self.homeModules.pi-coding-agent
-          self.homeModules.codex
+          inputs.common.homeModules.pi-coding-agent
+          inputs.common.homeModules.codex
         ];
         programs.bash.enable = true;
         home.packages = with pkgs; [

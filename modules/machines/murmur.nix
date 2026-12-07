@@ -237,8 +237,8 @@ in
         self.homeModules.binarin-ssh
         self.homeModules.standalone-home-manager-zsh
         self.homeModules.desktop-essentials
-        self.homeModules.claude-code
-        self.homeModules.pi-coding-agent
+        inputs.common.homeModules.claude-code
+        inputs.common.homeModules.pi-coding-agent
       ];
 
       services.ssh-agent.enable = true;

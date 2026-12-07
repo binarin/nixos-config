@@ -1,33 +1,11 @@
-{ self, inputs, ... }:
+{ self, ... }:
 {
-  flake.nixosModules.ai-tools =
+  # The pi agent's settings, linked from this checkout. Goes beside common's
+  # ai-tools.
+  flake.homeModules.pi-agent-config =
     { ... }:
     {
-      key = "nixos-config.modules.nixos.ai-tools";
-      # nixpkgs.overlays = [
-      #   inputs.common.inputs.llm-agents.overlays.shared-nixpkgs
-      # ];
-    };
-
-  flake.homeModules.ai-tools =
-    {
-      inputs',
-      pkgs,
-      config,
-      lib,
-      osConfig,
-      ...
-    }:
-    {
-      key = "nixos-config.modules.home.ai-tools";
-
-      imports = [
-        self.homeModules.impermanence
-        inputs.common.homeModules.claude-completion
-        self.homeModules.claude-code
-        self.homeModules.codex
-        self.homeModules.pi-coding-agent
-      ];
+      key = "nixos-config.modules.home.pi-agent-config";
 
       home.localCheckoutLinks.files = {
         ".pi/agent/models.json" = {
@@ -62,14 +40,5 @@
         # CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
         # API_TIMEOUT_MS = "3000000";
       };
-
-      impermanence.persist-files = [
-        ".claude.json"
-      ];
-
-      impermanence.persist-directories = [
-        ".claude"
-        ".pi"
-      ];
     };
 }
