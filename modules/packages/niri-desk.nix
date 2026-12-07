@@ -1,27 +1,5 @@
-{ self, ... }:
-let
-  selfLib = self.lib.self;
-  packageFn =
-    { rustPlatform }:
-    rustPlatform.buildRustPackage {
-      pname = "niri-desk";
-      version = "0.1.0";
-      src = selfLib.dir' "packages/niri-desk";
-      cargoLock.lockFile = selfLib.file' "packages/niri-desk/Cargo.lock";
-      meta.mainProgram = "niri-desk";
-    };
-in
+{ ... }:
 {
-  perSystem =
-    { pkgs, ... }:
-    {
-      packages.niri-desk = pkgs.callPackage packageFn { };
-    };
-
-  flake.overlays.niri-desk = final: prev: {
-    niri-desk = final.callPackage packageFn { };
-  };
-
   # The niri-desk daemon routes the workspace keys (Mod+1..0 in config.kdl)
   # to the slots PROJECT/n of the current project, switches projects
   # (Mod+F1..F12, the current one shown in waybar), pins screens out of that
@@ -30,7 +8,7 @@ in
   # dynamic-binds.kdl outside Emacs.
   flake.homeModules.niri-desk =
     {
-      self',
+      inputs',
       config,
       lib,
       ...
@@ -47,7 +25,7 @@ in
         };
         package = mkOption {
           type = types.package;
-          default = self'.packages.niri-desk;
+          default = inputs'.common.packages.niri-desk;
         };
         kanshiPackage = mkOption {
           type = types.package;

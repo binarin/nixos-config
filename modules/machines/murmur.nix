@@ -321,7 +321,7 @@ in
           laptop = "AU Optronics 0xF99A Unknown";
           philips = "Philips Consumer Electronics Company PHL 346B1C";
           p2422h = "Dell Inc. DELL P2422H JMDHWW3";
-          niriDesk = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-desk;
+          niriDesk = lib.getExe inputs.common.packages.${pkgs.stdenv.hostPlatform.system}.niri-desk;
         in
         {
           settings = [

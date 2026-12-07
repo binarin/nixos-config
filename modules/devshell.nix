@@ -235,16 +235,6 @@
         '';
       };
 
-      devShells.niri-desk = pkgs.mkShell {
-        packages = with pkgs; [
-          cargo
-          rustc
-          rust-analyzer
-          clippy
-          rustfmt
-        ];
-      };
-
       devShells.waybar-org-clock = pkgs.mkShell {
         packages = with pkgs; [
           cargo

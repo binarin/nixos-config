@@ -217,7 +217,7 @@ in
       dellDocked = "Invalid Vendor Codename - RTK Display demoset-1";
       portable = "Unknown Unknown Unknown";
 
-      niriDesk = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.niri-desk;
+      niriDesk = lib.getExe inputs.common.packages.${pkgs.stdenv.hostPlatform.system}.niri-desk;
     in
     {
       key = "nixos-config.modules.home.furfur-binarin";
