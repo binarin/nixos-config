@@ -21,7 +21,10 @@ let
     self.overlays.ksso
     self.overlays.klaude
 
-    inputs.common.overlays.shitty-shit-launcher
+    # CI's first step, `nix run .#swl`, evaluates these overlays with the
+    # locked common, before `swl ci env` puts a newer common in its place, so
+    # this must evaluate with a common that lacks the overlay.
+    (inputs.common.overlays.shitty-shit-launcher or (_final: _prev: { }))
     self.overlays.slack
     self.overlays.my-emacs
     self.overlays.my-google-chrome
