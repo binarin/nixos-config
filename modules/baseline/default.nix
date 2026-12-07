@@ -30,7 +30,7 @@ in
           self.nixosModules.ci
           self.nixosModules.emacs
           inputs.common.nixosModules.eternal-terminal
-          self.nixosModules.git
+          inputs.common.nixosModules.git
           self.nixosModules.interactive-cli
           self.nixosModules.inventory
           self.nixosModules.monitored
