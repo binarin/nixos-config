@@ -102,7 +102,7 @@ in
         self.homeModules.swayidle
         self.homeModules.niri-desk
         self.homeModules.wprintidle
-        self.homeModules.herdr-slice
+        inputs.common.homeModules.herdr-slice
       ];
 
       config = {

@@ -21,7 +21,7 @@ let
     self.overlays.ksso
     self.overlays.klaude
 
-    self.overlays.shitty-shit-launcher
+    inputs.common.overlays.shitty-shit-launcher
     self.overlays.slack
     self.overlays.my-emacs
     self.overlays.my-google-chrome

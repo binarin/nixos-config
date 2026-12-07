@@ -1,4 +1,4 @@
-{ self, ... }:
+{ self, inputs, ... }:
 let
   selfLib = self.lib.self;
 in
@@ -110,7 +110,7 @@ in
       imports = [
         self.homeModules.xdg-autostart
         self.homeModules.desktop-essentials
-        self.homeModules.shitty-shit-slice
+        inputs.common.homeModules.shitty-shit-slice
       ];
 
       options = {
