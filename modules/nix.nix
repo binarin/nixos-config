@@ -24,6 +24,7 @@ let
     # CI's first step, `nix run .#swl`, evaluates these overlays with the
     # locked common, before `swl ci env` puts a newer common in its place, so
     # this must evaluate with a common that lacks the overlay.
+    # bootstrap: drop after common relock
     (inputs.common.overlays.shitty-shit-launcher or (_final: _prev: { }))
     self.overlays.slack
     self.overlays.my-emacs
