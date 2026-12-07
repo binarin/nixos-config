@@ -39,7 +39,6 @@
     flake-compat.url = "github:NixOS/flake-compat";
     flake-parts.follows = "common/flake-parts";
     home-manager.follows = "common/home-manager";
-    impermanence.url = "github:nix-community/impermanence";
     import-tree.follows = "common/import-tree";
     lan-mouse.url = "github:feschber/lan-mouse";
     nci = {
@@ -57,15 +56,10 @@
       url = "github:nixops4/nix-bindings-rust";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nix-index-database = {
-      url = "github:nix-community/nix-index-database";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     nixgl = {
       url = "github:nix-community/nixgl";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixos-hardware.url = "github:NixOS/nixos-hardware/master";
     nixos-raspberrypi = {
       url = "github:nvmd/nixos-raspberrypi/develop";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -82,14 +76,6 @@
       url = "github:nix-community/srvos";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    stylix = {
-      # Master targets 26.11 until upstream cuts release-26.11.
-      url = "github:nix-community/stylix";
-      inputs = {
-        flake-parts.follows = "flake-parts";
-        nixpkgs.follows = "nixpkgs";
-      };
-    };
     system-manager = {
       # No release-26.11 yet; release-26.05 collides with nixpkgs 26.11's
       # nix.nix (both declare nix.enable).
@@ -101,5 +87,9 @@
       url = "github:devrintalen/wprintidle-c";
       flake = false;
     };
+    impermanence.follows = "common/impermanence";
+    nix-index-database.follows = "common/nix-index-database";
+    nixos-hardware.follows = "common/nixos-hardware";
+    stylix.follows = "common/stylix";
   };
 }
