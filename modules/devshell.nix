@@ -65,7 +65,11 @@
       ncfRuntimeDeps = with pkgs; [
         nix-output-monitor # nom for nicer build output
         git
-        inputs'.common.packages.git-crypt-patched
+        # env-aware-nix-run/-develop evaluate with the locked common in CI,
+        # before swl.toml's MR heads apply, so this must evaluate with a
+        # common that lacks the package.
+        # bootstrap: drop after common relock
+        (inputs'.common.packages.git-crypt-patched or git-crypt)
         openssh # ssh-keygen
         age # age-keygen
         sops
