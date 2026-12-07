@@ -236,7 +236,7 @@ in
         self.homeModules.binarin-baseline
         self.homeModules.binarin-ssh
         self.homeModules.standalone-home-manager-zsh
-        self.homeModules.desktop-essentials
+        inputs.common.homeModules.desktop-essentials
         inputs.common.homeModules.claude-code
         inputs.common.homeModules.pi-coding-agent
       ];
@@ -313,6 +313,9 @@ in
       # ];
 
       programs.zsh.dotDir = "${config.xdg.configHome}/zsh";
+
+      # common's niri and wl-kbptr link their configs from this checkout.
+      home.localCheckoutLinks.checkouts.swan-lake-common = lib.mkDefault "${config.home.homeDirectory}/personal-workspace/swan-lake-umbrella/swan-lake-common";
 
       # Output positions and scales per desk. Per-output layout settings stay
       # in niri's dynamic-outputs.kdl.

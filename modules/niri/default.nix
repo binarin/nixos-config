@@ -47,9 +47,9 @@ in
       key = "nixos-config.modules.nixos.niri";
 
       imports = [
-        self.nixosModules.gui
-        self.nixosModules.wayland
-        self.nixosModules.swayidle
+        inputs.common.nixosModules.gui
+        inputs.common.nixosModules.wayland
+        inputs.common.nixosModules.swayidle
       ];
 
       programs.niri.enable = true;
@@ -94,12 +94,12 @@ in
       key = "nixos-config.modules.home.niri";
 
       imports = [
-        self.homeModules.wayland
+        inputs.common.homeModules.wayland
         inputs.common.homeModules.fuzzel
-        self.homeModules.waybar
+        inputs.common.homeModules.waybar
         inputs.common.homeModules.swaync
-        self.homeModules.wl-kbptr
-        self.homeModules.swayidle
+        inputs.common.homeModules.wl-kbptr
+        inputs.common.homeModules.swayidle
         self.homeModules.niri-desk
         inputs.common.homeModules.wprintidle
         inputs.common.homeModules.herdr-slice

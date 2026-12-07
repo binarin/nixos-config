@@ -69,8 +69,8 @@ in
       key = "nixos-config.modules.home.hyprland";
 
       imports = [
-        self.homeModules.waybar
-        self.homeModules.wayland
+        inputs.common.homeModules.waybar
+        inputs.common.homeModules.wayland
         inputs.common.modules.generic.zenburn
       ];
 

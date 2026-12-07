@@ -80,7 +80,7 @@
         self.homeModules.gnupg
         inputs.common.homeModules.binarin-nix-dev
         inputs.common.homeModules.age-encryption
-        self.homeModules.desktop-essentials
+        inputs.common.homeModules.desktop-essentials
       ]
       ++ (lib.optionals osConfig.services.graphical-desktop.enable [
         self.homeModules.niri
@@ -119,6 +119,19 @@
           SuccessExitStatus = 2;
         };
       };
+
+      # Desktop entries that open terminals on this repo's hosts.
+      xdg.dataFile = lib.mkIf osConfig.services.graphical-desktop.enable (
+        with lib;
+        (pipe "${self}/files/xdg-applications" [
+          builtins.readDir
+          (filterAttrs (n: v: v == "regular" && hasSuffix ".desktop" n))
+          attrNames
+          (flip genAttrs' (
+            fn: nameValuePair "applications/${fn}" { source = self.lib.self.file "xdg-applications/${fn}"; }
+          ))
+        ])
+      );
 
       # Work hosts get the work agent (alt-1) only, never the default agent
       # with the personal certificates. Elsewhere (no alt-1 there) *.k.b
