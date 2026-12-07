@@ -95,13 +95,13 @@ in
 
       imports = [
         self.homeModules.wayland
-        self.homeModules.fuzzel
+        inputs.common.homeModules.fuzzel
         self.homeModules.waybar
-        self.homeModules.swaync
+        inputs.common.homeModules.swaync
         self.homeModules.wl-kbptr
         self.homeModules.swayidle
         self.homeModules.niri-desk
-        self.homeModules.wprintidle
+        inputs.common.homeModules.wprintidle
         inputs.common.homeModules.herdr-slice
       ];
 

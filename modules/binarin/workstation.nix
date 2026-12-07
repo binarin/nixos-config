@@ -85,9 +85,9 @@
       ++ (lib.optionals osConfig.services.graphical-desktop.enable [
         self.homeModules.niri
         # self.homeModules.hyprland
-        self.homeModules.wezterm
+        inputs.common.homeModules.wezterm
         self.homeModules.foot
-        self.homeModules.fonts
+        inputs.common.homeModules.fonts
         inputs.common.homeModules.syncthing
         self.homeModules.syncthing-local
         self.homeModules.firefox

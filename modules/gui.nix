@@ -35,7 +35,7 @@ in
 
         home-manager.sharedModules = [
           self.homeModules.gui
-          self.homeModules.insync
+          inputs.common.homeModules.insync
         ];
 
         environment.systemPackages = with pkgs; [
@@ -108,7 +108,7 @@ in
     {
       key = "nixos-config.modules.home.gui";
       imports = [
-        self.homeModules.xdg-autostart
+        inputs.common.homeModules.xdg-autostart
         self.homeModules.desktop-essentials
         inputs.common.homeModules.shitty-shit-slice
       ];

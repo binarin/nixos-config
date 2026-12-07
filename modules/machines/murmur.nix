@@ -232,7 +232,7 @@ in
         self.homeModules.niri
         self.homeModules.niri-kanshi
         inputs.common.homeModules.direnv
-        self.homeModules.xdg-autostart
+        inputs.common.homeModules.xdg-autostart
         self.homeModules.binarin-baseline
         self.homeModules.binarin-ssh
         self.homeModules.standalone-home-manager-zsh
