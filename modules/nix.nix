@@ -31,7 +31,8 @@ let
     self.overlays.my-google-chrome
     self.overlays.wprintidle-c
 
-    self.overlays.foot-no-strip-file-url
+    # bootstrap: drop after common relock
+    (inputs.common.overlays.foot-no-strip-file-url or (_final: _prev: { }))
 
     self.overlays.immich-stack
     self.overlays.imageio-pillow

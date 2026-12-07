@@ -227,8 +227,9 @@ in
       key = "nixos-config.modules.home.murmur-home-allebedev";
       imports = [
         self.homeModules.emacs
-        self.homeModules.foot
-        self.homeModules.firefox
+        inputs.common.homeModules.foot
+        self.homeModules.smart-browser-chooser
+        inputs.common.homeModules.firefox
         self.homeModules.niri
         self.homeModules.niri-kanshi
         inputs.common.homeModules.direnv

@@ -86,11 +86,12 @@
         self.homeModules.niri
         # self.homeModules.hyprland
         inputs.common.homeModules.wezterm
-        self.homeModules.foot
+        inputs.common.homeModules.foot
         inputs.common.homeModules.fonts
         inputs.common.homeModules.syncthing
         self.homeModules.syncthing-local
-        self.homeModules.firefox
+        self.homeModules.smart-browser-chooser
+        inputs.common.homeModules.firefox
       ]);
 
       home.packages = with pkgs; [
