@@ -32,9 +32,9 @@
         inputs.common.nixosModules.systemd-boot
         self.nixosModules.impermanence
         self.nixosModules.qemu-guest
-        self.nixosModules.impure-nix-setup
+        inputs.common.nixosModules.impure-nix-setup
         self.nixosModules.binarin-workstation
-        self.nixosModules.binarin-podman
+        inputs.common.nixosModules.binarin-podman
         self.nixosModules.tailscale
       ];
 

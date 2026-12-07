@@ -1,5 +1,4 @@
 {
-  self,
   inputs,
   ...
 }:
@@ -16,7 +15,7 @@
       imports = [
         "${inputs.srvos}/nixos/roles/nix-remote-builder.nix"
 
-        self.nixosModules.impure-nix-setup
+        inputs.common.nixosModules.impure-nix-setup
       ];
 
       config = {

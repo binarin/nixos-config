@@ -12,7 +12,7 @@
         self.nixosModules.stylix
         self.nixosModules.gnupg
         self.nixosModules.emacs
-        self.nixosModules.binarin-nix-dev
+        inputs.common.nixosModules.binarin-nix-dev
         self.nixosModules.age-encryption
         self.nixosModules.ai-tools
         self.nixosModules.devenv
@@ -68,7 +68,7 @@
         self.homeModules.interactive-cli
         self.homeModules.sops
         self.homeModules.gnupg
-        self.homeModules.binarin-nix-dev
+        inputs.common.homeModules.binarin-nix-dev
         self.homeModules.age-encryption
         self.homeModules.desktop-essentials
       ]

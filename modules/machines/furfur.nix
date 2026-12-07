@@ -40,7 +40,7 @@ in
         inputs.common.nixosModules.systemd-boot
         self.nixosModules.tailscale
         inputs.common.nixosModules.wireguard-trappist
-        self.nixosModules.impure-nix-setup
+        inputs.common.nixosModules.impure-nix-setup
 
         inputs.common.nixosModules.microsoft-surface
 
@@ -49,8 +49,8 @@ in
         self.nixosModules.firefox
         inputs.common.nixosModules.bluetooth
         self.nixosModules.binarin-workstation
-        self.nixosModules.binarin-podman
-        self.nixosModules.binarin-nix-dev
+        inputs.common.nixosModules.binarin-podman
+        inputs.common.nixosModules.binarin-nix-dev
       ];
 
       swanLake.personalNixCache.useHomeNet = false;
