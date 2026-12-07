@@ -129,6 +129,6 @@ in
         target = "5751";
       };
 
-      nixos-config.export-metrics.enable = true;
+      swanLake.exportMetrics.enable = true;
     };
 }

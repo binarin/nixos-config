@@ -47,6 +47,6 @@ in
         self.nixosModules.baseline
       ];
 
-      nixos-config.export-metrics.enable = false;
+      swanLake.exportMetrics.enable = false;
     };
 }

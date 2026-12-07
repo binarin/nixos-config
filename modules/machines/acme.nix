@@ -80,6 +80,6 @@ in
       };
 
       impermanence.enable = true;
-      nixos-config.export-metrics.enable = true;
+      swanLake.exportMetrics.enable = true;
     };
 }

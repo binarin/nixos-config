@@ -144,7 +144,7 @@ in
 
       config = {
         networking.hostName = "monitor";
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
 
         services.openssh.enable = true;
         services.openssh.settings.PermitRootLogin = "yes";

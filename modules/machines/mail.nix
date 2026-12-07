@@ -86,7 +86,7 @@ in
         # Service account despite isNormalUser; no SSH login.
         swanLake.sshTrust.accounts.protonmail-bridge.enable = false;
 
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
       };
     };
 }

@@ -941,7 +941,7 @@ in
           target = "localhost:${builtins.toString config.services.immich.port}";
         };
 
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
 
         services.tailscale.serve.services.commafeed = {
           serviceName = "commafeed";

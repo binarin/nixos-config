@@ -233,7 +233,7 @@ in
         (selfLib.file' "machines/llm-runner/hardware-configuration.nix")
       ];
 
-      nixos-config.export-metrics.enable = false;
+      swanLake.exportMetrics.enable = false;
 
       nixos-config.qemu-guest.proxmox = {
         memory = 65536;

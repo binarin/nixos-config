@@ -75,7 +75,7 @@ in
         ];
       };
 
-      nixos-config.export-metrics.enable = true;
+      swanLake.exportMetrics.enable = true;
 
       services.tailscale.enable = lib.mkForce false;
 

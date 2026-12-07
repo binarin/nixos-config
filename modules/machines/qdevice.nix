@@ -72,7 +72,7 @@ in
 
         system.stateVersion = "25.05";
 
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
 
         boot.kernelModules = [ "kvm-intel" ];
 

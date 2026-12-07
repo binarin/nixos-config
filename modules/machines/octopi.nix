@@ -120,7 +120,7 @@
       };
 
       networking.firewall.enable = true;
-      nixos-config.export-metrics.enable = false;
+      swanLake.exportMetrics.enable = false;
 
       # nixpkgs.buildPlatform = "x86_64-linux";
       # nixpkgs.hostPlatform = "aarch64-linux";

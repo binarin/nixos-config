@@ -24,7 +24,7 @@
           "github.com" = "extra-access-tokens/github.com";
         };
 
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
 
         nix.settings.system-features = [
           "big-parallel"

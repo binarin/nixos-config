@@ -30,7 +30,7 @@
       ];
 
       config = {
-        nixos-config.export-metrics.enable = false;
+        swanLake.exportMetrics.enable = false;
         boot.isContainer = true;
 
         console.enable = true;

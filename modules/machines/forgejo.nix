@@ -177,7 +177,7 @@ in
         '';
 
         system.stateVersion = "24.05";
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
       };
     };
 }

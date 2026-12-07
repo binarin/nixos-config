@@ -87,7 +87,7 @@ in
       config = {
         networking.hostName = inventoryHostName;
         system.stateVersion = "25.11";
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
 
         # Docker and Arion configuration
         virtualisation.docker.enable = true;

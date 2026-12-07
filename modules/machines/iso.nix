@@ -40,7 +40,7 @@ in
       ];
 
       config = {
-        nixos-config.export-metrics.enable = false;
+        swanLake.exportMetrics.enable = false;
 
         # build faster
         isoImage.squashfsCompression = "gzip -Xcompression-level 1";

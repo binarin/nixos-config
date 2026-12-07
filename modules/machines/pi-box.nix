@@ -56,7 +56,7 @@ in
         memory = 16384;
       };
 
-      nixos-config.export-metrics.enable = false;
+      swanLake.exportMetrics.enable = false;
       home-manager.users.binarin = self.homeModules.pi-box-binarin;
 
       clan.core.vars.generators.forgejo = {

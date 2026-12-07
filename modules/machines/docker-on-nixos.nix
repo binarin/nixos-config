@@ -190,7 +190,7 @@ in
 
         environment.systemPackages = with pkgs; [ litecli ];
 
-        nixos-config.export-metrics.enable = true;
+        swanLake.exportMetrics.enable = true;
       };
     };
 }

@@ -52,7 +52,7 @@ in
         fileSystems."/persist".neededForBoot = true;
         fileSystems."/local".neededForBoot = true;
 
-        nixos-config.export-metrics.enable = false;
+        swanLake.exportMetrics.enable = false;
         system.stateVersion = "25.11";
 
         boot.loader.systemd-boot.enable = true;

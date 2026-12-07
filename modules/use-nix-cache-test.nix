@@ -75,12 +75,12 @@
                 self.nixosModules.monitored
                 self.nixosModules.use-nix-cache
               ];
-              nixos-config.export-metrics.enable = true;
+              swanLake.exportMetrics.enable = true;
               services.vmagent.enable = lib.mkForce false;
 
               # A host off the home net: ts.net is its only upstream.
               specialisation.tsnet-only.configuration = {
-                nixos-config.personal-nix-cache.useHomeNet = false;
+                swanLake.personalNixCache.useHomeNet = false;
               };
 
               networking.hosts.${nodes.primary.networking.primaryIPAddress} = [

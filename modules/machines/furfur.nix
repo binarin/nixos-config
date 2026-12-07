@@ -53,14 +53,14 @@ in
         self.nixosModules.binarin-nix-dev
       ];
 
-      nixos-config.personal-nix-cache.useHomeNet = false;
+      swanLake.personalNixCache.useHomeNet = false;
       users.users.binarin.extraGroups = [ "i2c" ];
       hardware.i2c.enable = true;
 
       services.meshcentral.enable = true;
       services.avahi.enable = true;
       swanLake.wireguardTrappist.enable = true;
-      nixos-config.export-metrics.enable = true;
+      swanLake.exportMetrics.enable = true;
       home-manager.users.binarin = self.homeModules.furfur-binarin;
 
       nixos-config.nix.accessTokens = {
