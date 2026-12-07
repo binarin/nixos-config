@@ -1,6 +1,6 @@
-{ self, ... }:
+{ inputs, ... }:
 let
-  protectedVars = import (self + "/lib/systemd-env-protected.nix");
+  protectedVars = inputs.common.lib.systemdEnvProtected;
 in
 {
   perSystem =

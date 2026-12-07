@@ -159,7 +159,7 @@ in
     {
       key = "nixos-config.modules.home.b-dev-kvm-configuration";
       imports = [
-        self.homeModules.binarin-zsh
+        inputs.common.homeModules.binarin-zsh
         self.homeModules.binarin-baseline
         self.homeModules.standalone-home-manager-zsh
         self.homeModules.interactive-cli

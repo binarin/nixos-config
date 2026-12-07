@@ -101,7 +101,7 @@ in
       ...
     }:
     let
-      protectedVars = import (self + "/lib/systemd-env-protected.nix");
+      protectedVars = inputs.common.lib.systemdEnvProtected;
       protectedArray = "(${builtins.concatStringsSep " " protectedVars})";
     in
     {
@@ -109,7 +109,7 @@ in
 
       imports = [
         self.homeModules.impermanence
-        self.homeModules.binarin-zsh
+        inputs.common.homeModules.binarin-zsh
       ];
 
       programs.btop.enable = true;
