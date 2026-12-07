@@ -32,7 +32,7 @@ in
 
       imports = [
         self.nixosModules.baseline
-        self.nixosModules.srvos-bits
+        inputs.common.nixosModules.srvos-bits
 
         self.nixosModules.impermanence
         inputs.disko.nixosModules.disko
