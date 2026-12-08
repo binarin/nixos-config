@@ -45,13 +45,6 @@
       url = "github:90-008/nix-cargo-integration";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    niks3 = {
-      url = "github:Mic92/niks3";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        treefmt-nix.follows = "treefmt-nix";
-      };
-    };
     nix-bindings-rust = {
       url = "github:nixops4/nix-bindings-rust";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -83,13 +76,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     treefmt-nix.url = "github:numtide/treefmt-nix";
-    wprintidle-c = {
-      url = "github:devrintalen/wprintidle-c";
-      flake = false;
-    };
     impermanence.follows = "common/impermanence";
     nix-index-database.follows = "common/nix-index-database";
     nixos-hardware.follows = "common/nixos-hardware";
     stylix.follows = "common/stylix";
+    niks3.follows = "common/niks3";
+    wprintidle-c.follows = "common/wprintidle-c";
   };
 }

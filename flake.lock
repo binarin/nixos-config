@@ -187,6 +187,7 @@
         "impermanence": "impermanence",
         "import-tree": "import-tree",
         "llm-agents": "llm-agents",
+        "niks3": "niks3",
         "nix-index-database": "nix-index-database",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_2",
@@ -194,14 +195,15 @@
         "omnidiff": "omnidiff",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
+        "wprintidle-c": "wprintidle-c",
         "zwanenzang": "zwanenzang"
       },
       "locked": {
-        "lastModified": 1796672526,
-        "narHash": "sha256-mwxQTlWcKhDuAjGMpyWS8hDqnz9EwjiJ9d5k3Rb9am8=",
+        "lastModified": 1796741701,
+        "narHash": "sha256-wVJc8BTZ2Qyp3m1GNwQGGOeW7fgSeFkLKJ7UDXZHoME=",
         "owner": "binarin",
         "repo": "swan-lake-common",
-        "rev": "5de4e44eebe2c2a7ce50f6481b10f8bc548beae9",
+        "rev": "a7cba9fbb210cdbc953bd30858aa52154cb3269d",
         "type": "github"
       },
       "original": {
@@ -984,22 +986,22 @@
     "niks3": {
       "inputs": {
         "nixpkgs": [
+          "common",
           "nixpkgs"
         ],
-        "treefmt-nix": [
-          "treefmt-nix"
-        ]
+        "treefmt-nix": "treefmt-nix"
       },
       "locked": {
         "lastModified": 1789067981,
         "narHash": "sha256-5uAELLs24viJQllCa6xIkvzJUTP0ySOAz5JJrXkkHfM=",
-        "owner": "Mic92",
+        "owner": "binarin",
         "repo": "niks3",
         "rev": "2f5fec835903cb1c87c149f06e0898f137423c2f",
         "type": "github"
       },
       "original": {
-        "owner": "Mic92",
+        "owner": "binarin",
+        "ref": "swan-lake-current",
         "repo": "niks3",
         "type": "github"
       }
@@ -1654,7 +1656,10 @@
         ],
         "lan-mouse": "lan-mouse",
         "nci": "nci",
-        "niks3": "niks3",
+        "niks3": [
+          "common",
+          "niks3"
+        ],
         "nix-bindings-rust": "nix-bindings-rust",
         "nix-index-database": [
           "common",
@@ -1686,8 +1691,11 @@
           "stylix"
         ],
         "system-manager": "system-manager",
-        "treefmt-nix": "treefmt-nix",
-        "wprintidle-c": "wprintidle-c"
+        "treefmt-nix": "treefmt-nix_2",
+        "wprintidle-c": [
+          "common",
+          "wprintidle-c"
+        ]
       }
     },
     "rust-overlay": {
@@ -2082,6 +2090,28 @@
     },
     "treefmt-nix": {
       "inputs": {
+        "nixpkgs": [
+          "common",
+          "niks3",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1786901030,
+        "narHash": "sha256-WSFCsDSE5ffgD2MqzkM2CYjeFiKhRF/dJUN8uedb6YE=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "27b3b12a8e6375f28ebe122f07d230ca5459bbfa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "treefmt-nix_2": {
+      "inputs": {
         "nixpkgs": "nixpkgs_5"
       },
       "locked": {
@@ -2172,13 +2202,14 @@
       "locked": {
         "lastModified": 1767402236,
         "narHash": "sha256-xSxv2x4DkqAGzxVV2gwIsqUSgFj9dZmvWivLTg9wthA=",
-        "owner": "devrintalen",
+        "owner": "binarin",
         "repo": "wprintidle-c",
         "rev": "25db7efc3adf6a841ad8436430ce9c066214485e",
         "type": "github"
       },
       "original": {
-        "owner": "devrintalen",
+        "owner": "binarin",
+        "ref": "swan-lake-current",
         "repo": "wprintidle-c",
         "type": "github"
       }
