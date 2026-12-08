@@ -18,18 +18,24 @@ let
     inputs.emacs-overlay.overlays.default
 
     self.overlays.jerk-gpa
-    self.overlays.ksso
-    self.overlays.klaude
 
     # CI's first step, `nix run .#swl`, evaluates these overlays with the
     # locked common, before `swl ci env` puts a newer common in its place, so
-    # this must evaluate with a common that lacks the overlay.
+    # each common overlay below must evaluate with a common that lacks it.
+    # bootstrap: drop after common relock
+    (inputs.common.overlays.ksso or (_final: _prev: { }))
+    # bootstrap: drop after common relock
+    (inputs.common.overlays.klaude or (_final: _prev: { }))
+
     # bootstrap: drop after common relock
     (inputs.common.overlays.shitty-shit-launcher or (_final: _prev: { }))
-    self.overlays.slack
+    # bootstrap: drop after common relock
+    (inputs.common.overlays.slack or (_final: _prev: { }))
     self.overlays.my-emacs
-    self.overlays.my-google-chrome
-    self.overlays.wprintidle-c
+    # bootstrap: drop after common relock
+    (inputs.common.overlays.my-google-chrome or (_final: _prev: { }))
+    # bootstrap: drop after common relock
+    (inputs.common.overlays.wprintidle-c or (_final: _prev: { }))
 
     # bootstrap: drop after common relock
     (inputs.common.overlays.foot-no-strip-file-url or (_final: _prev: { }))

@@ -80,14 +80,13 @@
       home.packages = with pkgs; [
         ksso
         klaude
-        (pkgs.callPackage "${self}/packages/aws-workspaces/package.nix" { })
-        # aws-workspaces
+        inputs'.common.packages.aws-workspaces
         swi-prolog
         scryer-prolog
         gopass
         dos2unix
         bleeding.forgejo-cli
-        inputs'.niks3.packages.niks3
+        inputs'.common.packages.niks3
       ];
 
       # Holds only the murmur login certificate (swan-lake's `ssh-ca-profile
