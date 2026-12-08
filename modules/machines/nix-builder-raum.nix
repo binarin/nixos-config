@@ -67,7 +67,7 @@ in
           mounts = [
             {
               mountPoint = "/nix";
-              size = "512G";
+              size = "320G";
             }
           ];
         };
