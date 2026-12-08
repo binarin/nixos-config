@@ -19,32 +19,21 @@ let
 
     self.overlays.jerk-gpa
 
-    # CI's first step, `nix run .#swl`, evaluates these overlays with the
-    # locked common, before `swl ci env` puts a newer common in its place, so
-    # each common overlay below must evaluate with a common that lacks it.
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.ksso or (_final: _prev: { }))
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.klaude or (_final: _prev: { }))
+    inputs.common.overlays.ksso
+    inputs.common.overlays.klaude
 
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.shitty-shit-launcher or (_final: _prev: { }))
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.slack or (_final: _prev: { }))
+    inputs.common.overlays.shitty-shit-launcher
+    inputs.common.overlays.slack
     self.overlays.my-emacs
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.my-google-chrome or (_final: _prev: { }))
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.wprintidle-c or (_final: _prev: { }))
+    inputs.common.overlays.my-google-chrome
+    inputs.common.overlays.wprintidle-c
 
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.foot-no-strip-file-url or (_final: _prev: { }))
+    inputs.common.overlays.foot-no-strip-file-url
 
     self.overlays.immich-stack
     self.overlays.imageio-pillow
 
-    # bootstrap: drop after common relock
-    (inputs.common.overlays.niri or (_final: _prev: { }))
+    inputs.common.overlays.niri
   ];
 
 in
