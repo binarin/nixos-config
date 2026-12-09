@@ -197,12 +197,6 @@ ip_allocation:
         _type: leaf
         address: 192.168.2.27
         mac: 02:00:94:AA:85:8C
-  pi-box:
-    home:
-      primary:
-        _type: leaf
-        address: 192.168.2.33
-        mac: 02:00:41:EB:0B:C1
   postgres:
     home:
       primary:

@@ -10,11 +10,6 @@
     }:
     let
       sshHosts = {
-        pi-box = {
-          overrides = {
-            "colors-dark.background" = "001800";
-          };
-        };
         murmur = {
           remoteShell = "ssh -t";
           overrides = {
