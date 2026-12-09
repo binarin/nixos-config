@@ -1,0 +1,288 @@
+#+title: SL-0079 zram: zram as raum's only swap, pve-memguard headroom without zram
+#+filetags: :pve:raum:memory:
+
+* Inputs
+- Ticket brief SL-79 (authoritative), its comments, SL-45 =notes= and
+  =research= (section L6 zram). The ARC cap of SL-79 is done and
+  deployed (nixos-config#366, =todo/SL-0080-memprio.org=); this is the
+  rest of the ticket.
+- raum: PVE 9.1.9 / Debian 13, kernel 7.0.0-3-pve, root on ZFS, 64 GB
+  RAM, ARC capped at 8 GiB, no swap, =vm.swappiness=60=,
+  =vm.page-cluster=3=. =systemd-zram-generator= 1.2.1-2 is installable.
+- pve-memguard headroom (binarin, 2026-12-09): zram swap is left out of
+  =headroom_bytes= entirely; other swap still counts as =SwapFree=.
+- Scope: raum only (=memory.yml= is =hosts: raum=). No disk or zvol
+  swap. Per-CT =swap= is set by hand (commands below), not by Ansible.
+  VMs keep unlimited swap (nothing to do: =qemu.slice= has no
+  =MemorySwapMax=).
+
+* Status
+- [X] pve-memguard: headroom without zram swap, unit tests, docstring and
+  metric help (=files/pve_memguard.py=, =files/test_pve_memguard.py=)
+- [X] =tasks/zram.yml= imported from =memory.yml=, values in
+  =vars/memory.yml=
+- [ ] deploy =memguard.yml= then =memory.yml= on raum (binarin)
+- [ ] =pct set <id> --swap N= for every CT (binarin, commands below)
+- [ ] verify on raum (commands below), also after the next reboot
+
+* Design choices
+** zram device (=/etc/systemd/zram-generator.conf=)
+- =zram-size = ram / 8=: about 7.8 GiB on raum (=ram= is MemTotal in MB;
+  the generator 1.2.1 renders it as "/dev/zram0 with 8026MB" for 64 GB,
+  checked locally with nixpkgs' zram-generator 1.2.1 in fake-root mode).
+  As in the brief and the SL-45 research. This is swap space in
+  uncompressed bytes, not RAM.
+- =zram-resident-limit = ram / 16= (about 3.9 GiB, =mem_limit=): zram's
+  pool is not charged to any memcg, so this is host memory outside every
+  CT limit; the cap keeps it at half the device. With zstd's usual 2-3:1
+  the device fills before the cap; the cap only bites for poorly
+  compressible pages, whose swap-out then fails and the page stays in
+  RAM. It is also the largest amount zram can take from the RAM that
+  pve-memguard counts as headroom.
+- =compression-algorithm = zstd=: better ratio than lz4 at more CPU; the
+  brief asks for it. If the kernel lacks it the generator warns and the
+  kernel default is used: =zramctl= shows the algorithm.
+- =swap-priority = 100=: the generator's default, written out. It is the
+  only swap device, so the value only matters if a disk swap is ever
+  added (that one would then get a lower priority).
+- Debian's package ships =/usr/lib/systemd/zram-generator.conf= with a
+  default =[zram0]= (min(ram/2, 4 GiB), kernel default algorithm). The
+  generator reads only the first main file it finds, =/etc= before
+  =/usr/lib=, so ours replaces it whole. The package ships no
+  =zram-generator.conf.d= snippets that could override single keys.
+- Live: install the package (its postinst runs =daemon-reload=), write
+  the config, =daemon-reload= when the config changed (the generator
+  loads =zram=, creates =/dev/zram0= and writes =dev-zram0.swap=), then
+  =systemctl start dev-zram0.swap= (pulls in
+  =systemd-zram-setup@zram0.service=, which configures and formats the
+  device). =swap.target.wants= makes it come up at every boot. No reboot.
+- A config change on a device that is already swapping is not applied by
+  the play: it needs a swapoff, which pulls everything back into RAM and
+  can fail or OOM under pressure. It takes effect at the next boot or by
+  hand with =systemctl restart systemd-zram-setup@zram0.service= (the
+  restart propagates to =dev-zram0.swap=). Only =mem_limit= could be
+  changed live (=/sys/block/zram0/mem_limit=).
+- Idempotency: =apt= (present), =copy= (same content), =daemon-reload=
+  only on a config change, =state: started= of an active unit, the
+  sysctl module compares file and live value. A second run changes
+  nothing. In check mode on the first deploy the unit is not generated
+  yet; that error is ignored, like the memguard unit's.
+** sysctls (=/etc/sysctl.d/90-zram-swap.conf=, =ansible.posix.sysctl=, live too)
+- =vm.swappiness = 150=, the top of the brief's 100-150. Values above 100
+  are meant for in-memory swap (=Documentation/admin-guide/sysctl/vm.rst=).
+  On a ZFS host the page cache is mostly mmapped code (file data lives in
+  ARC), and evicting code is what thrashed raum on 2026-11-19; 150 makes
+  reclaim take cold anon into zram before code pages. How much can go
+  there is bounded by the device, the resident limit and each CT's
+  =swap=, so the high value shifts the balance only within that bound.
+  cgroup v2 has no per-cgroup swappiness: CTs reclaiming at their own
+  limit use the same value.
+- =vm.page-cluster = 0=: no swap readahead; zram has no seek to amortise.
+- File =90-=: after the vendor files in =/usr/lib/sysctl.d=, so it wins.
+** pve-memguard headroom
+- =headroom_bytes(meminfo, arcstats, swaps)= =
+  =MemAvailable + max(0, ARC size - c_min) + max(0, SwapFree - zram free)=,
+  where zram free is the sum of =Size - Used= of the =/proc/swaps= rows
+  named =/dev/zram<N>= (=parse_swaps=, =is_zram=). A zram swap stores its
+  pages in RAM that already comes out of =MemAvailable=, so its free space
+  (or its unused resident limit) counted that RAM twice and could keep
+  the daemon from firing. Other swap still counts.
+- Subtracting from =SwapFree= instead of summing the non-zram rows keeps
+  =SwapFree= the source for other swap. The two differ by a few pages
+  (on a dev box with zram: =SwapFree= 24 KiB above the =/proc/swaps= free
+  space); that rest is counted, which is negligible.
+- =/proc/swaps= missing (kernel without swap): read as empty. =swaps= is
+  a required argument, so no caller leaves it out by accident.
+- Both the PSI gate and the restart gate use it. The module docstring and
+  the =pve_memguard_headroom_bytes= help text say "free swap that is not
+  zram".
+- Deploy order: =memguard.yml= (new daemon, restarted by the play) before
+  or together with =memory.yml=. =main.yml= imports them in that order.
+  pve-memguard still runs in dry-run, so a wrong order only skews logs
+  and the restart gate, but the order is the rule.
+** Per-CT swap (by hand)
+CT memory limits from SL-45 =notes= (2026-11-19/25); confirm with
+=pct config= first (command below), the rule applies to the current
+limits.
+
+Rule: =swap = memory / 16=, except CT 123 at 512 MB.
+- Every CT gets swap > 0 (brief). /16 gives 512 MB to an 8 GiB CT, 1 GiB
+  to 16 GiB, 2 GiB to 32 GiB: enough to push out the cold anon of idle
+  services (most CTs use well under 2 GiB), small enough that the total
+  (8.5 GiB) is about the device size, so no single CT can fill zram.
+- CT 123 (nix builder, first in the kill order, regularly at its own
+  32 GiB limit): its anon is hot compiler memory. Swap there only turns
+  its own memcg OOM into thrashing in zram, on host RAM that is not
+  charged to the CT. 512 MB, the smallest value used here, lets its idle
+  daemons (podman, runner) swap without that.
+- Raise single CTs later from =memory.swap.current= if they sit at their
+  =swap= with low pressure.
+
+| CT  | memory (MB) | swap (MB) |
+|-----+-------------+-----------|
+| 101 |        8192 |       512 |
+| 103 |        8192 |       512 |
+| 107 |        8192 |       512 |
+| 111 |       32768 |      2048 |
+| 112 |       16384 |      1024 |
+| 115 |        8192 |       512 |
+| 116 |       16384 |      1024 |
+| 121 |        8192 |       512 |
+| 123 |       32768 |       512 |
+| 124 |        8192 |       512 |
+| 127 |        8192 |       512 |
+| 129 |        8192 |       512 |
+Total 8704 MB.
+
+* Validation (agent, 2026-12-09)
+- Unit tests: =cd ansible/playbooks/pve/files && python3 -m unittest=,
+  152 pass (8 new: =parse_swaps=, =is_zram=, zram free not counted,
+  other swap counted, clamp at 0, a pressure event with only free zram
+  kills, =SysHost.read_swaps= with and without the file, help text).
+  pyflakes clean.
+- The deployed-daemon headroom check below, run against the repo file on
+  a dev box with a real zram swap: zram free 13.5 GB, old headroom 34.0
+  GB, new 20.5 GB; no =__pycache__= written.
+- =ansible-playbook --syntax-check playbooks/pve/memory.yml= passes (with
+  =ANSIBLE_COLLECTIONS_PATH= pointing at the main checkout's
+  =ext-collections= for =ansible.posix=); =--list-tasks= shows the five
+  zram tasks after the ARC tasks.
+- The config rendered locally from =vars/memory.yml= (=connection:
+  local=), then parsed by zram-generator 1.2.1 in fake-root mode with a
+  64 GB =MemTotal=: =dev-zram0.swap= with 8026 MB, =Priority=100=,
+  enabled through =swap.target.wants=.
+- Not run on a PVE host: the package install, the generator on raum's
+  kernel (zstd backend), the live start, =pct set --swap=.
+
+* Open / risks
+- CT limits are from 2026-11; confirm before running the =pct= commands.
+- =pct set= on a running CT regenerates its lxc config (see SL-0080
+  =Open=) and recomputes =memory.high=; it refuses while the CT is
+  locked (backup).
+- zram is not memcg-charged: a CT that swaps holds up to its =swap= of
+  data outside its =memory= limit, compressed in host RAM, bounded in
+  total by the resident limit.
+- The kernel OOM killer counts swap entries in its score
+  (=mm/oom_kill.c=), so a CT's swapped memory still counts against its
+  processes.
+
+* Commands for binarin on raum
+Deploy, from =ansible/= on the workstation; pve-memguard first (or
+=main.yml=, which runs both in that order):
+#+begin_src sh
+ansible-playbook playbooks/pve/memguard.yml --check --diff
+ansible-playbook playbooks/pve/memguard.yml
+ansible-playbook playbooks/pve/memory.yml --check --diff
+ansible-playbook playbooks/pve/memory.yml
+ansible-playbook playbooks/pve/memory.yml   # expect changed=0
+#+end_src
+In the first check run of =memory.yml=, "Start zram swap" may fail and
+be ignored: the unit with this config is generated only by the real
+run.
+
+Before the =pct= commands, compare the limits with the table above
+(every CT must show =swap: 0= or no =swap= line yet):
+#+begin_src sh
+for id in $(pct list | awk 'NR>1{print $1}'); do
+  echo "$id $(pct config $id | grep -E '^(memory|swap):' | tr '\n' ' ')"
+done
+#+end_src
+
+Per-CT swap, live (hot-applied to running CTs):
+#+begin_src sh
+pct set 101 --swap 512
+pct set 103 --swap 512
+pct set 107 --swap 512
+pct set 111 --swap 2048
+pct set 112 --swap 1024
+pct set 115 --swap 512
+pct set 116 --swap 1024
+pct set 121 --swap 512
+pct set 123 --swap 512
+pct set 124 --swap 512
+pct set 127 --swap 512
+pct set 129 --swap 512
+#+end_src
+
+Verify: only =/dev/zram0= as swap, priority 100; zram-tools not
+installed:
+#+begin_src sh
+swapon --show
+cat /proc/swaps
+dpkg -l zram-tools 2>/dev/null | grep ^ii
+systemctl status dev-zram0.swap systemd-zram-setup@zram0.service --no-pager
+#+end_src
+
+zram device: algorithm =zstd=, size and limit about MemTotal/8 and /16
+(equal up to page rounding), compression ratio = DATA / COMPR (=mm_stat=
+fields 1 and 2: orig_data_size, compr_data_size; field 3
+mem_used_total, field 4 mem_limit):
+#+begin_src sh
+zramctl
+awk '/MemTotal/{printf "expected disksize %d mem_limit %d\n", $2*128, $2*64}' /proc/meminfo
+cat /sys/block/zram0/disksize /sys/block/zram0/mem_limit
+cat /sys/block/zram0/comp_algorithm
+awk '{if ($2) printf "ratio %.2f\n", $1/$2; else print "nothing swapped yet"}' /sys/block/zram0/mm_stat
+#+end_src
+
+sysctls (expect 150 and 0):
+#+begin_src sh
+sysctl vm.swappiness vm.page-cluster
+cat /etc/sysctl.d/90-zram-swap.conf
+#+end_src
+
+=memory.swap.max= of each running CT matches its =swap= (MB × 1048576),
+VMs stay at =max=:
+#+begin_src sh
+for id in $(pct list | awk '$2=="running"{print $1}'); do
+  want=$(( $(pct config $id | awk '/^swap:/{print $2}') * 1048576 ))
+  have=$(cat /sys/fs/cgroup/lxc/$id/memory.swap.max)
+  [ "$want" = "$have" ] && ok=ok || ok=MISMATCH
+  echo "CT $id swap.max=$have want=$want $ok"
+  echo "       swap.current=$(cat /sys/fs/cgroup/lxc/$id/memory.swap.current)"
+done
+cat /sys/fs/cgroup/qemu.slice/*.scope/memory.swap.max
+#+end_src
+
+pve-memguard leaves zram out of the headroom: with zram as the only
+swap, "headroom without zram" is "old formula" minus zram free. Uses the
+deployed daemon (=-B=: no =__pycache__= in =/usr/local/sbin=):
+#+begin_src sh
+python3 -I -B - <<'EOF'
+import importlib.machinery, importlib.util
+path = "/usr/local/sbin/pve-memguard"
+loader = importlib.machinery.SourceFileLoader("pve_memguard", path)
+m = importlib.util.module_from_spec(importlib.util.spec_from_loader("pve_memguard", loader))
+loader.exec_module(m)
+h = m.SysHost()
+info = m.parse_meminfo(h.read_meminfo())
+arc = m.parse_arcstats(h.read_arcstats())
+swaps = m.parse_swaps(h.read_swaps())
+for name, size, used in swaps:
+    print("%-16s zram=%-5s free=%d" % (name, m.is_zram(name), size - used))
+print("SwapFree        ", info.get("SwapFree", 0))
+print("headroom old    ", m.headroom_bytes(info, arc, []))
+print("headroom        ", m.headroom_bytes(info, arc, swaps))
+EOF
+systemctl status pve-memguard --no-pager
+grep -A2 'HELP pve_memguard_headroom' /var/lib/node_exporter/pve_memguard.prom
+#+end_src
+The metric (and its help line) only appears after the first pressure
+event since the daemon started; the help text must say "free swap that
+is not zram".
+
+After the next reboot: =swapon --show=, =zramctl= and the sysctls again.
+
+Roll back:
+#+begin_src sh
+# remove tasks/zram.yml from memory.yml first, so a deploy does not put it back
+for id in 101 103 107 111 112 115 116 121 123 124 127 129; do
+  pct set $id --swap 0
+done
+# swapoff (needs the swapped data to fit in RAM), then resets the device
+systemctl stop systemd-zram-setup@zram0.service
+rm /etc/systemd/zram-generator.conf /etc/sysctl.d/90-zram-swap.conf
+apt purge systemd-zram-generator
+systemctl daemon-reload
+sysctl -w vm.swappiness=60 vm.page-cluster=3
+#+end_src
