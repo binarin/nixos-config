@@ -98,21 +98,19 @@ def memory_breakdown_timeseries():
 
 def available_timeseries():
     available_arc = f'{meminfo("MemAvailable")} + {arc_above_c_min()}'
-    headroom = f'{available_arc} + {meminfo("SwapFree")}'
     return (
         default_timeseries()
         .title("Available memory and headroom")
         .description(
             "MemAvailable; plus the ZFS ARC above c_min, which the shrinker gives"
-            " back within seconds; plus SwapFree, which is pve-memguard's host-wide"
-            " headroom. pve-memguard's own figure appears after its first"
-            " pressure event."
+            " back within seconds. pve-memguard's host-wide headroom adds free swap"
+            " that is not zram (none on raum); its own figure appears after its"
+            " first pressure event."
         )
         .unit(units.BytesIEC)
         .min(0)
         .with_target(prometheus_query(meminfo("MemAvailable"), "MemAvailable"))
         .with_target(prometheus_query(available_arc, "MemAvailable + ARC above c_min"))
-        .with_target(prometheus_query(headroom, "Headroom (+ SwapFree)"))
         .with_target(
             prometheus_query(
                 f"pve_memguard_headroom_bytes{{{HOST}}}", "pve-memguard headroom"

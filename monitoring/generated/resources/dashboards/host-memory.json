@@ -140,7 +140,7 @@
         "datasource": {
           "uid": "P4169E866C3094E38"
         },
-        "description": "MemAvailable; plus the ZFS ARC above c_min, which the shrinker gives back within seconds; plus SwapFree, which is pve-memguard's host-wide headroom. pve-memguard's own figure appears after its first pressure event.",
+        "description": "MemAvailable; plus the ZFS ARC above c_min, which the shrinker gives back within seconds. pve-memguard's host-wide headroom adds free swap that is not zram (none on raum); its own figure appears after its first pressure event.",
         "fieldConfig": {
           "defaults": {
             "custom": {
@@ -185,11 +185,6 @@
           {
             "expr": "node_memory_MemAvailable_bytes{bhost=\"$bhost\"} + clamp_min(node_zfs_arc_size{bhost=\"$bhost\"} - node_zfs_arc_c_min{bhost=\"$bhost\"}, 0)",
             "legendFormat": "MemAvailable + ARC above c_min",
-            "refId": ""
-          },
-          {
-            "expr": "node_memory_MemAvailable_bytes{bhost=\"$bhost\"} + clamp_min(node_zfs_arc_size{bhost=\"$bhost\"} - node_zfs_arc_c_min{bhost=\"$bhost\"}, 0) + node_memory_SwapFree_bytes{bhost=\"$bhost\"}",
-            "legendFormat": "Headroom (+ SwapFree)",
             "refId": ""
           },
           {

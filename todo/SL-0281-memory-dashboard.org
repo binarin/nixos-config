@@ -50,9 +50,9 @@
 * Dashboard =host-memory= ("Host Memory"), variable =bhost= (default raum)
 - Host: memory breakdown stacked to MemTotal (Anon, page cache =Cached +
   Buffers - Shmem=, Shmem, ZFS ARC, Other = the rest of used memory
-  incl. slab and zram, Free); MemAvailable, + ARC above c_min, + SwapFree
-  (pve-memguard's headroom; its daemon figure =pve_memguard_headroom_bytes=
-  only after its first pressure event); pve-memguard pressure events by
+  incl. slab and zram, Free); MemAvailable, + ARC above c_min, and
+  =pve_memguard_headroom_bytes= (only after its first pressure event; it
+  also adds swap that is not zram, which raum has none of); pve-memguard pressure events by
   decision; PSI some/full; major faults and OOM kills; swap used and
   SwapCached; swap in/out (pages × 4096); ARC size/c/c_min/c_max.
 - zram: stored vs compressed vs RAM used; ratio with the algorithm in the
