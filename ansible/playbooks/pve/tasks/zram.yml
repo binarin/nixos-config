@@ -7,10 +7,6 @@
 # swapping is not reconfigured: a changed config takes effect at the next
 # boot or with `systemctl restart systemd-zram-setup@zram0.service`, which
 # swaps everything back in first.
-- name: Install systemd-zram-generator
-  ansible.builtin.apt:
-    name: systemd-zram-generator
-
 - name: Configure the zram swap device
   ansible.builtin.copy:
     content: |
@@ -23,6 +19,12 @@
     dest: /etc/systemd/zram-generator.conf
     mode: "0644"
   register: pve_zram_config
+
+# After the config: installing the package starts zram0 at once, and a
+# device that is already swapping is not reconfigured.
+- name: Install systemd-zram-generator
+  ansible.builtin.apt:
+    name: systemd-zram-generator
 
 # The generator writes dev-zram0.swap and creates /dev/zram0.
 - name: Rerun the systemd generators after the zram config changed
