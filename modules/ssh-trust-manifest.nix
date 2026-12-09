@@ -7,7 +7,7 @@
 let
   enabled = c: c.config.swanLake.sshTrust.enable or false;
   entries = map (c: c.config.swanLake.sshTrust.manifestEntry) (
-    lib.filter enabled (builtins.attrValues self.nixosConfigurations ++ builtins.attrValues self.systemConfigs)
+    lib.filter enabled (builtins.attrValues self.nixosConfigurations)
   );
 in
 {

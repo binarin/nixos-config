@@ -77,15 +77,6 @@
 
       imports = [ inputs.common.homeModules.binarin-ssh ];
 
-      options.binarin-ssh.viaMurmur = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Route work traffic through murmur. Must stay false on murmur itself,
-          where it would be a self-proxy loop.
-        '';
-      };
-
       config = {
         swanLake.ssh.desktopHosts = sshHosts;
 
@@ -105,27 +96,6 @@
               ForwardAgent = true;
               ControlMaster = "auto";
               ControlPersist = "yes";
-            };
-          }
-          // lib.optionalAttrs config.binarin-ssh.viaMurmur {
-            # Log in with murmur's own agent (its certificate only), forward
-            # the work agent. The work hosts beyond murmur cannot parse the
-            # murmur certificate, and one unparsable identity fails their
-            # whole agent identity list.
-            "Match originalhost murmur" = {
-              IdentityAgent = "~/.ssh/ssh-agent-murmur.socket";
-              ForwardAgent = "~/.ssh/ssh-agent-alt-1.socket";
-              ControlMaster = "auto";
-              ControlPersist = "yes";
-              Hostname = "murmur-wifi.home.binarin.info";
-              User = "allebedev";
-            };
-
-            # Also as a ProxyJump, where the jump would otherwise inherit
-            # the IdentityAgent of the host behind it.
-            "Match host murmur-wifi.home.binarin.info" = {
-              User = "allebedev";
-              IdentityAgent = "~/.ssh/ssh-agent-murmur.socket";
             };
           };
         };

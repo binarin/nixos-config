@@ -1,8 +1,7 @@
 { inputs, ... }:
 {
   # Keys, trust roles and the principal policy come from common's ssh-trust
-  # modules, the sshd defaults from common's sshd-policy; system-manager hosts
-  # use common's systemModules.sshd.
+  # modules, the sshd defaults from common's sshd-policy.
   flake.nixosModules.sshd =
     { ... }:
     {

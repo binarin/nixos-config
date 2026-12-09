@@ -17,8 +17,6 @@ let
 
     inputs.emacs-overlay.overlays.default
 
-    self.overlays.jerk-gpa
-
     inputs.common.overlays.ksso
     inputs.common.overlays.klaude
 

@@ -32,7 +32,6 @@ in
       services.niri-desk.projects = [
         "home"
         "swan-lake"
-        "booking"
         "forcode"
         "zwaansnavel"
       ]
