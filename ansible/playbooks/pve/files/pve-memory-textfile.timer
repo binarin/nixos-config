@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic refresh of zram and PVE guest memory metrics
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

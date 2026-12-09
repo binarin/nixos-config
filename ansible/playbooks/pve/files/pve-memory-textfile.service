@@ -1,0 +1,7 @@
+[Unit]
+Description=Export zram and PVE guest memory cgroup figures for node_exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pve-memory-textfile /var/lib/node_exporter
+TimeoutStartSec=10s

@@ -50,6 +50,7 @@
 
   tasks:
     - import_tasks: tasks/lxc-volume-textfile.yml
+    - import_tasks: tasks/memory-textfile.yml
 
 - import_playbook: memguard.yml
 
