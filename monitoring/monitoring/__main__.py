@@ -38,24 +38,24 @@ def generate_dashboards(output_dir: Path | None = None) -> None:
     dashboards_dir = output_dir / "dashboards"
     dashboards_dir.mkdir(parents=True, exist_ok=True)
 
-    # Generate disk space dashboard
-    dashboard_builder = build_disk_space_dashboard()
-    dashboard = dashboard_builder.build()
-
-    # Wrap in grafanactl-compatible manifest
-    manifest = Manifest(
-        api_version="dashboard.grafana.app/v1beta1",
-        kind=DashboardKind,
-        metadata=Metadata(name=dashboard.uid),
-        spec=dashboard,
-    )
-
     encoder = JSONEncoder(sort_keys=True, indent=2)
-    json_content = encoder.encode(manifest)
 
-    output_file = dashboards_dir / f"{dashboard.uid}.json"
-    output_file.write_text(json_content)
-    print(f"Generated: {output_file}")
+    for dashboard_builder in (build_disk_space_dashboard(),):
+        dashboard = dashboard_builder.build()
+
+        # Wrap in grafanactl-compatible manifest
+        manifest = Manifest(
+            api_version="dashboard.grafana.app/v1beta1",
+            kind=DashboardKind,
+            metadata=Metadata(name=dashboard.uid),
+            spec=dashboard,
+        )
+
+        json_content = encoder.encode(manifest)
+
+        output_file = dashboards_dir / f"{dashboard.uid}.json"
+        output_file.write_text(json_content)
+        print(f"Generated: {output_file}")
 
 
 def generate_alerts(output_dir: Path | None = None) -> None:
