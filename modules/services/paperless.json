@@ -2,6 +2,6 @@
   "webserver": "3.5.1",
   "db": "16.6",
   "broker": "7.4",
-  "gotenberg": "9.12.0",
-  "tika": "4.2.0"
+  "gotenberg": "9.13.0",
+  "tika": "4.3.0"
 }
