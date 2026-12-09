@@ -49,6 +49,7 @@
         self.homeModules.impermanence
         self.homeModules.git
         self.homeModules.emacs
+        self.homeModules.emacs-local
         inputs.common.homeModules.ai-tools
         self.homeModules.pi-agent-config
         inputs.common.homeModules.direnv

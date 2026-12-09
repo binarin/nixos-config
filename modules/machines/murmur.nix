@@ -75,6 +75,12 @@ in
 
           bubuntu.apt.packages = [ "swaylock" ];
 
+          # The whole list: extraOpts merges shallowly, and this definition
+          # replaces common's (org-protocol only).
+          programs.chromium.extraOpts.URLAllowlist = [
+            "org-protocol://*"
+            "bmeeting://*"
+          ];
           programs.chromium.extraOpts.AutoLaunchProtocolsFromOrigins = [
             {
               allowed_origins = [ "*" ];
@@ -227,6 +233,7 @@ in
       key = "nixos-config.modules.home.murmur-home-allebedev";
       imports = [
         self.homeModules.emacs
+        self.homeModules.emacs-local
         inputs.common.homeModules.foot
         self.homeModules.smart-browser-chooser
         inputs.common.homeModules.firefox

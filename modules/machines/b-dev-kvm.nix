@@ -132,6 +132,7 @@ in
         inputs.common.homeModules.standalone-home-manager-zsh
         self.homeModules.work-zsh
         inputs.common.homeModules.interactive-cli
+        self.homeModules.emacs-local
         self.homeModules.interactive-cli-local
         self.homeModules.git
         inputs.common.homeModules.claude-code
