@@ -2,6 +2,22 @@
 # ZFS ARC maximum, at boot (modprobe.d, initramfs) and live.
 pve_zfs_arc_max_bytes: 8589934592
 
+# zram swap, see zram-generator.conf(5). Sizes are expressions in MB of
+# `ram` (MemTotal in MB). Reasons for the values: todo/SL-0079-zram.org.
+# About 8 GiB of swap space on raum.
+pve_zram_size: ram / 8
+# At most about 4 GiB of RAM for the compressed pages.
+pve_zram_resident_limit: ram / 16
+pve_zram_compression_algorithm: zstd
+# The generator's default; the only swap device.
+pve_zram_swap_priority: 100
+pve_zram_sysctls:
+  # Above 100: reclaim prefers cold anon (into zram) over the code pages
+  # that make up most of the page cache on a ZFS host.
+  vm.swappiness: "150"
+  # No swap readahead: zram reads cost no seek.
+  vm.page-cluster: "0"
+
 # OOMScoreAdjust per host unit. Below every guest (the most important
 # guest gets -750, see files/pve_oom_priority.py), above -1000.
 # Not ssh.service: sshd sets its listener to -1000 itself and gives every

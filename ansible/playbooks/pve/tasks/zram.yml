@@ -1,0 +1,47 @@
+---
+# zram as the host's only swap, through systemd-zram-generator, and the
+# sysctls for swapping to RAM. Both applied live.
+#
+# Debian's package ships /usr/lib/systemd/zram-generator.conf with a
+# default [zram0]; the file in /etc replaces it. A device that is already
+# swapping is not reconfigured: a changed config takes effect at the next
+# boot or with `systemctl restart systemd-zram-setup@zram0.service`, which
+# swaps everything back in first.
+- name: Install systemd-zram-generator
+  ansible.builtin.apt:
+    name: systemd-zram-generator
+
+- name: Configure the zram swap device
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (nixos-config, playbooks/pve/memory.yml).
+      [zram0]
+      zram-size = {{ pve_zram_size }}
+      zram-resident-limit = {{ pve_zram_resident_limit }}
+      compression-algorithm = {{ pve_zram_compression_algorithm }}
+      swap-priority = {{ pve_zram_swap_priority }}
+    dest: /etc/systemd/zram-generator.conf
+    mode: "0644"
+  register: pve_zram_config
+
+# The generator writes dev-zram0.swap and creates /dev/zram0.
+- name: Rerun the systemd generators after the zram config changed
+  when: pve_zram_config.changed
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Start zram swap
+  ansible.builtin.systemd_service:
+    name: dev-zram0.swap
+    state: started
+  # In check mode on the first deploy the unit is not generated yet, so
+  # systemd cannot find it.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Set the sysctls for swapping to zram
+  loop: "{{ pve_zram_sysctls | dict2items }}"
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-zram-swap.conf
+    sysctl_set: true
