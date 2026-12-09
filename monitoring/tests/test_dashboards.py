@@ -13,7 +13,11 @@ from monitoring.dashboards import (
     build_memory_dashboard,
     build_network_links_dashboard,
 )
-from monitoring.dashboards.network_links import PHYSICAL_NIC_REGEX
+from monitoring.dashboards.network_links import (
+    NIC_SELECTOR,
+    PHYSICAL_NIC_REGEX,
+    physical_nics,
+)
 
 
 class TestDiskSpaceDashboard:
@@ -125,10 +129,62 @@ class TestNetworkLinksDashboard:
             for target in (getattr(panel, "targets", None) or [])
         ]
         assert exprs
+        per_step = f"and on(bhost, device) ({physical_nics(NIC_SELECTOR)})"
+        windowed = (
+            f"and on(bhost, device) ({physical_nics(NIC_SELECTOR, window='$__range')})"
+        )
         for expr in exprs:
             assert f'device=~"{PHYSICAL_NIC_REGEX}"' in expr
             assert 'bhost=~"$host"' in expr
             assert 'device=~"$device"' in expr
+            assert per_step in expr or windowed in expr, expr
+
+    def test_carrier_table_keeps_nics_that_vanished_during_the_range(self):
+        """Test that the instant table query looks back over the whole range."""
+        dashboard = build_network_links_dashboard().build()
+        (table_panel,) = [p for p in dashboard.panels if p.type_val == "table"]
+        (target,) = table_panel.targets
+        assert target.expr.startswith("sort_desc(")
+        assert physical_nics(NIC_SELECTOR, window="$__range") in target.expr
+
+    def test_physical_nics_fragment(self):
+        """Test the rules that make a NIC physical and in use."""
+        fragment = physical_nics('device=~"eth0"')
+        assert (
+            'node_network_iface_link{device=~"eth0"} == on(bhost, device) '
+            'node_network_iface_id{device=~"eth0"}'
+        ) in fragment
+        assert 'unless on(bhost) node_dmi_info{system_vendor="QEMU"}' in fragment
+        assert (
+            'and on(bhost, device) max_over_time(node_network_up{device=~"eth0"}'
+            "[$__range] @ end()) > 0"
+        ) in fragment
+
+    def test_windowed_physical_nics_fragment(self):
+        """Test that the windowed fragment takes the last value in the window."""
+        fragment = physical_nics('device=~"eth0"', window="$__range")
+        for metric in [
+            'node_network_iface_link{device=~"eth0"}',
+            'node_network_iface_id{device=~"eth0"}',
+            'node_dmi_info{system_vendor="QEMU"}',
+        ]:
+            assert f"last_over_time({metric}[$__range])" in fragment
+
+    def test_variables_list_only_physical_nics(self):
+        """Test that host and device variables come from the physical NIC set."""
+        dashboard = build_network_links_dashboard().build()
+        variables = {v.name: v for v in dashboard.templating.list_val}
+        nic_regex = f'device=~"{PHYSICAL_NIC_REGEX}"'
+        host_nics = physical_nics(nic_regex, window="$__range")
+        assert variables["host"].query == (
+            f"query_result(count by (bhost) ({host_nics}))"
+        )
+        assert variables["host"].regex == '/bhost="([^"]+)"/'
+        device_nics = physical_nics(f'bhost=~"$host", {nic_regex}', window="$__range")
+        assert variables["device"].query == (
+            f"query_result(count by (device) ({device_nics}))"
+        )
+        assert variables["device"].regex == '/device="([^"]+)"/'
 
 
 def _exprs(dashboard):

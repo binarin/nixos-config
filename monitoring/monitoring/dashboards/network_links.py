@@ -30,16 +30,56 @@ from .disk_space import (
     table_query,
 )
 
-# Physical NICs only: drops veth, tap, PVE fw*, vmbr*, tailscale and VLAN
-# sub-interfaces (enp8s0.4).
+# NIC names worth considering: drops veth, tap, PVE fw*, vmbr*, tailscale and
+# VLAN sub-interfaces (enp8s0.4).
 PHYSICAL_NIC_REGEX = "(en|eth)[^.]*"
 
 # Label selector shared by every query on this dashboard.
 NIC_SELECTOR = f'bhost=~"$host", device=~"{PHYSICAL_NIC_REGEX}", device=~"$device"'
 
+# Appended to every panel description and used as the dashboard description.
+PHYSICAL_NIC_NOTE = (
+    "Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and "
+    "so are unused ports that were never up in the time range."
+)
+
 # Lower bound for $__interval in per-interval panels; node_exporter is
 # scraped every 10s, shorter windows only add noise.
 MIN_INTERVAL = "1m"
+
+
+def physical_nics(selector: str, window: str | None = None) -> str:
+    """Physical NICs that were up at some point of the dashboard range.
+
+    Keeps a NIC whose iflink is its own ifindex (an LXC guest's eth0 is a
+    veth whose iflink points at its peer on the host), on a host that is
+    not a QEMU VM, and that was up at least once in $__range (unused
+    ports are noise). With a window the NIC only has to exist somewhere in
+    it, so instant queries still see NICs that vanished during the range;
+    without one the identity check is evaluated per step of a range query.
+    """
+
+    def latest(metric: str) -> str:
+        if window is None:
+            return metric
+        return f"last_over_time({metric}[{window}])"
+
+    iface_link = latest(f"node_network_iface_link{{{selector}}}")
+    iface_id = latest(f"node_network_iface_id{{{selector}}}")
+    qemu_vm = latest('node_dmi_info{system_vendor="QEMU"}')
+    # @ end() makes every step of a range query look at the whole dashboard
+    # range, so a link that dies or comes up mid-range keeps all its samples.
+    was_up = f"max_over_time(node_network_up{{{selector}}}[$__range] @ end()) > 0"
+    return (
+        f"{iface_link} == on(bhost, device) {iface_id}"
+        f" unless on(bhost) {qemu_vm}"
+        f" and on(bhost, device) {was_up}"
+    )
+
+
+def only_physical_nics(query: str, window: str | None = None) -> str:
+    """Restrict a query with bhost and device labels to physical NICs."""
+    return f"{query} and on(bhost, device) ({physical_nics(NIC_SELECTOR, window)})"
 
 
 def increase_per_nic(metric: str, window: str) -> str:
@@ -49,14 +89,19 @@ def increase_per_nic(metric: str, window: str) -> str:
 
 def carrier_changes_table() -> table.Panel:
     """Table of total carrier changes per host and NIC over the dashboard range."""
-    query = f"sort_desc({increase_per_nic('node_network_carrier_changes_total', '$__range')})"
+    query = only_physical_nics(
+        increase_per_nic("node_network_carrier_changes_total", "$__range"),
+        window="$__range",
+    )
+    query = f"sort_desc({query})"
 
     return (
         table.Panel()
         .title("Carrier Changes over Range")
         .description(
             "Total carrier changes per host and physical NIC over the dashboard "
-            "time range, highest first. A boot or replug accounts for up to 4."
+            "time range, highest first. A boot or replug accounts for up to 4. "
+            + PHYSICAL_NIC_NOTE
         )
         .height(10)
         .span(8)
@@ -94,7 +139,9 @@ def carrier_changes_table() -> table.Panel:
 
 def carrier_changes_timeseries() -> timeseries.Panel:
     """Bars of carrier changes per host and NIC for each interval."""
-    query = increase_per_nic("node_network_carrier_changes_total", "$__interval")
+    query = only_physical_nics(
+        increase_per_nic("node_network_carrier_changes_total", "$__interval")
+    )
 
     return (
         default_timeseries()
@@ -102,7 +149,7 @@ def carrier_changes_timeseries() -> timeseries.Panel:
         .description(
             "Carrier changes per host and physical NIC in each interval. While a "
             "link is down the host's metrics have a gap; the counter catches up "
-            "when they resume."
+            "when they resume. " + PHYSICAL_NIC_NOTE
         )
         .height(10)
         .span(16)
@@ -120,14 +167,14 @@ def link_speed_timeseries() -> timeseries.Panel:
     """Negotiated link speed in bits per second."""
     # node_exporter reports -1 Mbit/s when the speed is unknown (link down,
     # virtual NIC); hide those samples.
-    query = f"node_network_speed_bytes{{{NIC_SELECTOR}}} * 8 > 0"
+    query = only_physical_nics(f"node_network_speed_bytes{{{NIC_SELECTOR}}} * 8 > 0")
 
     return (
         default_timeseries()
         .title("Link Speed")
         .description(
             "Negotiated link speed per host and physical NIC; a drop shows a "
-            "downshift. Unknown speeds (-1) are hidden."
+            "downshift. Unknown speeds (-1) are hidden. " + PHYSICAL_NIC_NOTE
         )
         .span(12)
         .with_target(prometheus_query(query, "{{ bhost }} {{ device }}"))
@@ -138,14 +185,14 @@ def link_speed_timeseries() -> timeseries.Panel:
 
 def link_up_state_timeline() -> statetimeline.Panel:
     """Link up/down state per host and NIC."""
-    query = f"node_network_up{{{NIC_SELECTOR}}}"
+    query = only_physical_nics(f"node_network_up{{{NIC_SELECTOR}}}")
 
     return (
         statetimeline.Panel()
         .title("Link Up")
         .description(
             "Operational state per host and physical NIC (node_network_up). "
-            "Gaps mean the host's metrics were missing."
+            "Gaps mean the host's metrics were missing. " + PHYSICAL_NIC_NOTE
         )
         .height(8)
         .span(12)
@@ -172,18 +219,18 @@ def rx_tx_increase_timeseries(
     return (
         default_timeseries()
         .title(title)
-        .description(description)
+        .description(f"{description} {PHYSICAL_NIC_NOTE}")
         .span(12)
         .interval(MIN_INTERVAL)
         .with_target(
             prometheus_query(
-                increase_per_nic(rx_metric, "$__interval"),
+                only_physical_nics(increase_per_nic(rx_metric, "$__interval")),
                 "{{ bhost }} {{ device }} rx",
             ).ref_id("rx")
         )
         .with_target(
             prometheus_query(
-                increase_per_nic(tx_metric, "$__interval"),
+                only_physical_nics(increase_per_nic(tx_metric, "$__interval")),
                 "{{ bhost }} {{ device }} tx",
             ).ref_id("tx")
         )
@@ -218,6 +265,7 @@ def build_network_links_dashboard() -> dashboard.Dashboard:
     return (
         dashboard.Dashboard("Network Link Health")
         .uid("network-link-health")
+        .description(PHYSICAL_NIC_NOTE)
         .tags(["generated", "infrastructure", "network"])
         .editable()
         .refresh("5m")
@@ -232,8 +280,11 @@ def build_network_links_dashboard() -> dashboard.Dashboard:
             dashboard.QueryVariable("host")
             .label("Host")
             .query(
-                f'label_values(node_network_carrier_changes_total{{device=~"{PHYSICAL_NIC_REGEX}"}}, bhost)'
+                "query_result(count by (bhost) ("
+                + physical_nics(f'device=~"{PHYSICAL_NIC_REGEX}"', window="$__range")
+                + "))"
             )
+            .regex('/bhost="([^"]+)"/')
             .datasource(DataSourceRef(uid=DATASOURCE_UID))
             .current(VariableOption(selected=True, text="All", value="$__all"))
             .refresh(VariableRefresh.ON_TIME_RANGE_CHANGED)
@@ -245,8 +296,13 @@ def build_network_links_dashboard() -> dashboard.Dashboard:
             dashboard.QueryVariable("device")
             .label("Device")
             .query(
-                f'label_values(node_network_carrier_changes_total{{bhost=~"$host", device=~"{PHYSICAL_NIC_REGEX}"}}, device)'
+                "query_result(count by (device) ("
+                + physical_nics(
+                    f'bhost=~"$host", device=~"{PHYSICAL_NIC_REGEX}"', window="$__range"
+                )
+                + "))"
             )
+            .regex('/device="([^"]+)"/')
             .datasource(DataSourceRef(uid=DATASOURCE_UID))
             .current(VariableOption(selected=True, text="All", value="$__all"))
             .refresh(VariableRefresh.ON_TIME_RANGE_CHANGED)

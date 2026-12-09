@@ -6,6 +6,7 @@
   },
   "spec": {
     "annotations": {},
+    "description": "Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and so are unused ports that were never up in the time range.",
     "editable": true,
     "fiscalYearStartMonth": 0,
     "graphTooltip": 0,
@@ -27,7 +28,7 @@
         "datasource": {
           "uid": "P4169E866C3094E38"
         },
-        "description": "Total carrier changes per host and physical NIC over the dashboard time range, highest first. A boot or replug accounts for up to 4.",
+        "description": "Total carrier changes per host and physical NIC over the dashboard time range, highest first. A boot or replug accounts for up to 4. Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and so are unused ports that were never up in the time range.",
         "fieldConfig": {
           "defaults": {},
           "overrides": [
@@ -54,7 +55,7 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sort_desc(sum by (bhost, device) (increase(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range])))",
+            "expr": "sort_desc(sum by (bhost, device) (increase(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range])) and on(bhost, device) (last_over_time(node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range]) == on(bhost, device) last_over_time(node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range]) unless on(bhost) last_over_time(node_dmi_info{system_vendor=\"QEMU\"}[$__range]) and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0))",
             "format": "table",
             "instant": true,
             "range": false,
@@ -101,7 +102,7 @@
         "datasource": {
           "uid": "P4169E866C3094E38"
         },
-        "description": "Carrier changes per host and physical NIC in each interval. While a link is down the host's metrics have a gap; the counter catches up when they resume.",
+        "description": "Carrier changes per host and physical NIC in each interval. While a link is down the host's metrics have a gap; the counter catches up when they resume. Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and so are unused ports that were never up in the time range.",
         "fieldConfig": {
           "defaults": {
             "custom": {
@@ -141,7 +142,7 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum by (bhost, device) (increase(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "expr": "sum by (bhost, device) (increase(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval])) and on(bhost, device) (node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} == on(bhost, device) node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} unless on(bhost) node_dmi_info{system_vendor=\"QEMU\"} and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0)",
             "legendFormat": "{{ bhost }} {{ device }}",
             "refId": ""
           }
@@ -167,7 +168,7 @@
         "datasource": {
           "uid": "P4169E866C3094E38"
         },
-        "description": "Negotiated link speed per host and physical NIC; a drop shows a downshift. Unknown speeds (-1) are hidden.",
+        "description": "Negotiated link speed per host and physical NIC; a drop shows a downshift. Unknown speeds (-1) are hidden. Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and so are unused ports that were never up in the time range.",
         "fieldConfig": {
           "defaults": {
             "custom": {
@@ -205,7 +206,7 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "node_network_speed_bytes{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} * 8 > 0",
+            "expr": "node_network_speed_bytes{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} * 8 > 0 and on(bhost, device) (node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} == on(bhost, device) node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} unless on(bhost) node_dmi_info{system_vendor=\"QEMU\"} and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0)",
             "legendFormat": "{{ bhost }} {{ device }}",
             "refId": ""
           }
@@ -218,7 +219,7 @@
         "datasource": {
           "uid": "P4169E866C3094E38"
         },
-        "description": "Operational state per host and physical NIC (node_network_up). Gaps mean the host's metrics were missing.",
+        "description": "Operational state per host and physical NIC (node_network_up). Gaps mean the host's metrics were missing. Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and so are unused ports that were never up in the time range.",
         "fieldConfig": {
           "defaults": {
             "mappings": [
@@ -267,7 +268,7 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}",
+            "expr": "node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} and on(bhost, device) (node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} == on(bhost, device) node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} unless on(bhost) node_dmi_info{system_vendor=\"QEMU\"} and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0)",
             "legendFormat": "{{ bhost }} {{ device }}",
             "refId": ""
           }
@@ -293,7 +294,7 @@
         "datasource": {
           "uid": "P4169E866C3094E38"
         },
-        "description": "Receive and transmit errors per host and physical NIC in each interval.",
+        "description": "Receive and transmit errors per host and physical NIC in each interval. Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and so are unused ports that were never up in the time range.",
         "fieldConfig": {
           "defaults": {
             "custom": {
@@ -333,12 +334,12 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum by (bhost, device) (increase(node_network_receive_errs_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "expr": "sum by (bhost, device) (increase(node_network_receive_errs_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval])) and on(bhost, device) (node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} == on(bhost, device) node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} unless on(bhost) node_dmi_info{system_vendor=\"QEMU\"} and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0)",
             "legendFormat": "{{ bhost }} {{ device }} rx",
             "refId": "rx"
           },
           {
-            "expr": "sum by (bhost, device) (increase(node_network_transmit_errs_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "expr": "sum by (bhost, device) (increase(node_network_transmit_errs_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval])) and on(bhost, device) (node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} == on(bhost, device) node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} unless on(bhost) node_dmi_info{system_vendor=\"QEMU\"} and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0)",
             "legendFormat": "{{ bhost }} {{ device }} tx",
             "refId": "tx"
           }
@@ -351,7 +352,7 @@
         "datasource": {
           "uid": "P4169E866C3094E38"
         },
-        "description": "Receive and transmit drops per host and physical NIC in each interval.",
+        "description": "Receive and transmit drops per host and physical NIC in each interval. Physical NICs only: PVE guests (LXC veths, QEMU VMs) are left out, and so are unused ports that were never up in the time range.",
         "fieldConfig": {
           "defaults": {
             "custom": {
@@ -391,12 +392,12 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum by (bhost, device) (increase(node_network_receive_drop_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "expr": "sum by (bhost, device) (increase(node_network_receive_drop_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval])) and on(bhost, device) (node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} == on(bhost, device) node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} unless on(bhost) node_dmi_info{system_vendor=\"QEMU\"} and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0)",
             "legendFormat": "{{ bhost }} {{ device }} rx",
             "refId": "rx"
           },
           {
-            "expr": "sum by (bhost, device) (increase(node_network_transmit_drop_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "expr": "sum by (bhost, device) (increase(node_network_transmit_drop_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval])) and on(bhost, device) (node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} == on(bhost, device) node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} unless on(bhost) node_dmi_info{system_vendor=\"QEMU\"} and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range] @ end()) > 0)",
             "legendFormat": "{{ bhost }} {{ device }} tx",
             "refId": "tx"
           }
@@ -432,8 +433,9 @@
           "label": "Host",
           "multi": true,
           "name": "host",
-          "query": "label_values(node_network_carrier_changes_total{device=~\"(en|eth)[^.]*\"}, bhost)",
+          "query": "query_result(count by (bhost) (last_over_time(node_network_iface_link{device=~\"(en|eth)[^.]*\"}[$__range]) == on(bhost, device) last_over_time(node_network_iface_id{device=~\"(en|eth)[^.]*\"}[$__range]) unless on(bhost) last_over_time(node_dmi_info{system_vendor=\"QEMU\"}[$__range]) and on(bhost, device) max_over_time(node_network_up{device=~\"(en|eth)[^.]*\"}[$__range] @ end()) > 0))",
           "refresh": 2,
+          "regex": "/bhost=\"([^\"]+)\"/",
           "skipUrlSync": false,
           "sort": 1,
           "type": "query"
@@ -455,8 +457,9 @@
           "label": "Device",
           "multi": true,
           "name": "device",
-          "query": "label_values(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\"}, device)",
+          "query": "query_result(count by (device) (last_over_time(node_network_iface_link{bhost=~\"$host\", device=~\"(en|eth)[^.]*\"}[$__range]) == on(bhost, device) last_over_time(node_network_iface_id{bhost=~\"$host\", device=~\"(en|eth)[^.]*\"}[$__range]) unless on(bhost) last_over_time(node_dmi_info{system_vendor=\"QEMU\"}[$__range]) and on(bhost, device) max_over_time(node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\"}[$__range] @ end()) > 0))",
           "refresh": 2,
+          "regex": "/device=\"([^\"]+)\"/",
           "skipUrlSync": false,
           "sort": 1,
           "type": "query"
