@@ -1,30 +1,8 @@
-{ self, inputs, ... }:
+{ self, ... }:
 let
   selfLib = self.lib.self;
 in
 {
-  # common's firefox, with the sites allowed to autoplay.
-  flake.nixosModules.firefox =
-    { ... }:
-    {
-      key = "nixos-config.modules.nixos.firefox";
-
-      imports = [ inputs.common.nixosModules.firefox ];
-
-      programs.firefox.policies = {
-        Permissions = {
-          Autoplay = {
-            Allow = [
-              "https://jellyfin.binarin.info"
-              "https://ts.binarin.info"
-              "https://navidrome.binarin.info"
-              "https://youtube.com"
-            ];
-          };
-        };
-      };
-    };
-
   # The default browser: smart-browser-chooser opens the sites it lists in
   # Chrome, everything else in firefox. Imported just before common's firefox:
   # sibling imports' list definitions merge last-first, so home.packages lists
