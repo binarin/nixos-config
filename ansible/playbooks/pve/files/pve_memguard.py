@@ -5,8 +5,8 @@ Run as `python3 -I`.
 
 - A PSI trigger on /proc/pressure/memory wakes the daemon.
 - The kill only happens when host-wide headroom (MemAvailable + ARC above
-  c_min + SwapFree) is below a threshold, so a CT stalling against its own
-  memcg limit is ignored.
+  c_min + free swap that is not zram) is below a threshold, so a CT stalling
+  against its own memcg limit is ignored.
 - One guest is killed per pressure event, by writing to its cgroup.kill (no
   pct/qm, which are Perl and need pmxcfs). Then the daemon settles before it
   escalates.
@@ -200,14 +200,36 @@ def parse_psi(text):
     return result
 
 
-def headroom_bytes(meminfo, arcstats):
-    """MemAvailable + reclaimable ARC (size above c_min) + SwapFree.
+def parse_swaps(text):
+    """/proc/swaps as [(filename, size bytes, used bytes)]; the header is skipped."""
+    result = []
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) == 5 and fields[2].isdigit() and fields[3].isdigit():
+            result.append((fields[0], int(fields[2]) * 1024, int(fields[3]) * 1024))
+    return result
+
+
+def is_zram(filename):
+    name = filename.removeprefix("/dev/zram")
+    return name != filename and name.isascii() and name.isdigit()
+
+
+def headroom_bytes(meminfo, arcstats, swaps):
+    """MemAvailable + reclaimable ARC (size above c_min) + free swap that is not zram.
 
     ARC is neither in MemAvailable nor memcg-charged, but the shrinker gives it
     back down to c_min within seconds, so it counts as available here.
+
+    zram swap does not count: what it stores takes RAM, which already comes
+    out of MemAvailable, so its free space (or unused resident limit) would
+    count that RAM twice. `swaps` is parse_swaps() output; the free space of
+    its zram devices is taken off SwapFree.
     """
     arc_spare = max(0, arcstats.get("size", 0) - arcstats.get("c_min", 0))
-    return meminfo["MemAvailable"] + arc_spare + meminfo.get("SwapFree", 0)
+    zram_free = sum(size - used for filename, size, used in swaps if is_zram(filename))
+    swap_free = max(0, meminfo.get("SwapFree", 0) - zram_free)
+    return meminfo["MemAvailable"] + arc_spare + swap_free
 
 
 # --- victim selection ------------------------------------------------------
@@ -363,6 +385,7 @@ class Memguard:
         headroom = headroom_bytes(
             parse_meminfo(self.host.read_meminfo()),
             parse_arcstats(self.host.read_arcstats()),
+            parse_swaps(self.host.read_swaps()),
         )
         self.last_headroom = headroom
         return headroom
@@ -504,8 +527,8 @@ class Memguard:
                "Last time the pve-memguard main loop ran.", [("", "%.0f" % now)])
         if self.last_headroom is not None:
             metric("pve_memguard_headroom_bytes", "gauge",
-                   "Host-wide headroom (MemAvailable + ARC above c_min + SwapFree) "
-                   "at the last check.",
+                   "Host-wide headroom (MemAvailable + ARC above c_min + free swap "
+                   "that is not zram) at the last check.",
                    [("", self.last_headroom)])
         metric("pve_memguard_pressure_events_total", "counter",
                "Memory PSI trigger events by the decision taken.",
@@ -593,6 +616,12 @@ class SysHost:
     def read_arcstats(self):
         try:
             return _read(os.path.join(self.proc_root, "spl/kstat/zfs/arcstats"))
+        except FileNotFoundError:
+            return ""
+
+    def read_swaps(self):
+        try:
+            return _read(os.path.join(self.proc_root, "swaps"))
         except FileNotFoundError:
             return ""
 

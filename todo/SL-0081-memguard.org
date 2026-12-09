@@ -39,8 +39,9 @@
   kernel overwrites the last byte of the write with NUL, so the trigger is
   written with a trailing NUL (without it the window would silently become
   1 s).
-- Headroom gate: =MemAvailable + max(0, ARC size - c_min) + SwapFree=;
-  pressure only counts below 3 GiB. Checked on this dev box: pressure from
+- Headroom gate: =MemAvailable + max(0, ARC size - c_min) + SwapFree=,
+  minus the free space of zram swap devices (SL-79, see
+  =todo/SL-0079-zram.org=); pressure only counts below 3 GiB. Checked on this dev box: pressure from
   a 150M-limited scope reaches the global PSI file and fires the trigger,
   and the gate classifies it by headroom.
 - Victim: the first tier of the kill order with a running guest (cgroup

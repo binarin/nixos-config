@@ -34,6 +34,17 @@ c_min                           4    2147483648
 c_max                           4    63000000000
 """
 
+# Sizes in kB: zram0 8 GiB (2 GiB used), nvme 1 GiB (512 MiB used), zram12
+# 1 GiB, a swap file named like zram 1 GiB, a zram partition 1 GiB.
+SWAPS = """\
+Filename				Type		Size		Used		Priority
+/dev/zram0                              partition	8388608		2097152		100
+/dev/nvme0n1p3                          partition	1048576		524288		-2
+/dev/zram12                             partition	1048576		0		100
+/swap/zram0                             file		1048576		0		-3
+/dev/zram1p1                            partition	1048576		0		-4
+"""
+
 PSI = """\
 some avg10=12.50 avg60=3.00 avg300=1.00 total=123456
 full avg10=8.25 avg60=2.00 avg300=0.50 total=65432
@@ -51,6 +62,14 @@ def meminfo(available, swap_free=0):
 
 def arcstats(size, c_min):
     return "name type data\nsize 4 %d\nc_min 4 %d\n" % (size, c_min)
+
+
+def swaps(*devices):
+    """/proc/swaps with (filename, size, used) rows, sizes in bytes."""
+    rows = ["Filename\tType\tSize\tUsed\tPriority"]
+    rows += ["%s partition %d %d 100" % (name, size // 1024, used // 1024)
+             for name, size, used in devices]
+    return "\n".join(rows) + "\n"
 
 
 class TestGuest(unittest.TestCase):
@@ -148,18 +167,53 @@ class TestHeadroom(unittest.TestCase):
         self.assertEqual(psi["full"]["avg10"], 8.25)
         self.assertEqual(psi["full"]["total"], 65432)
 
+    def test_parse_swaps_skips_header(self):
+        self.assertEqual(m.parse_swaps(SWAPS), [
+            ("/dev/zram0", 8 * GIB, 2 * GIB),
+            ("/dev/nvme0n1p3", GIB, 512 * MIB),
+            ("/dev/zram12", GIB, 0),
+            ("/swap/zram0", GIB, 0),
+            ("/dev/zram1p1", GIB, 0),
+        ])
+        self.assertEqual(m.parse_swaps("Filename Type Size Used Priority\n"), [])
+        self.assertEqual(m.parse_swaps(""), [])
+
+    def test_is_zram(self):
+        self.assertTrue(m.is_zram("/dev/zram0"))
+        self.assertTrue(m.is_zram("/dev/zram12"))
+        for name in ("/dev/zram", "/dev/zram1p1", "/swap/zram0", "/dev/nvme0n1p3"):
+            self.assertFalse(m.is_zram(name), name)
+
     def test_sum_of_available_arc_spare_and_swap(self):
-        headroom = m.headroom_bytes(m.parse_meminfo(MEMINFO), m.parse_arcstats(ARCSTATS))
+        headroom = m.headroom_bytes(m.parse_meminfo(MEMINFO), m.parse_arcstats(ARCSTATS), [])
         self.assertEqual(headroom, 1 * GIB + 1 * GIB + 512 * MIB)
 
     def test_arc_below_c_min_counts_zero(self):
         headroom = m.headroom_bytes(m.parse_meminfo(meminfo(GIB)),
-                                    m.parse_arcstats(arcstats(GIB, 2 * GIB)))
+                                    m.parse_arcstats(arcstats(GIB, 2 * GIB)), [])
         self.assertEqual(headroom, GIB)
 
     def test_no_zfs_no_swap(self):
-        headroom = m.headroom_bytes(m.parse_meminfo("MemAvailable: 1024 kB\n"), {})
+        headroom = m.headroom_bytes(m.parse_meminfo("MemAvailable: 1024 kB\n"), {}, [])
         self.assertEqual(headroom, 1024 * 1024)
+
+    def test_zram_swap_does_not_count(self):
+        # Only zram0, 8 GiB with 2 GiB used: SwapFree is all zram.
+        headroom = m.headroom_bytes(m.parse_meminfo(meminfo(GIB, swap_free=6 * GIB)), {},
+                                    m.parse_swaps(swaps(("/dev/zram0", 8 * GIB, 2 * GIB))))
+        self.assertEqual(headroom, GIB)
+
+    def test_swap_that_is_not_zram_still_counts(self):
+        # SwapFree = zram0 6 GiB + nvme 512 MiB + zram12 1 GiB + swap file
+        # 1 GiB + zram partition 1 GiB.
+        info = m.parse_meminfo(meminfo(GIB, swap_free=9 * GIB + 512 * MIB))
+        headroom = m.headroom_bytes(info, {}, m.parse_swaps(SWAPS))
+        self.assertEqual(headroom, GIB + 2 * GIB + 512 * MIB)
+
+    def test_swap_free_below_zram_free_counts_zero(self):
+        headroom = m.headroom_bytes(m.parse_meminfo(meminfo(GIB, swap_free=GIB)), {},
+                                    m.parse_swaps(swaps(("/dev/zram0", 8 * GIB, 0))))
+        self.assertEqual(headroom, GIB)
 
 
 class TestSelectVictim(unittest.TestCase):
@@ -270,6 +324,7 @@ class FakeHost:
     def __init__(self):
         self.meminfo = meminfo(GIB)
         self.arcstats = arcstats(2 * GIB, 2 * GIB)
+        self.swaps = swaps()
         self.psi = PSI
         self.running = {}
         self.killed = []
@@ -284,6 +339,9 @@ class FakeHost:
 
     def read_arcstats(self):
         return self.arcstats
+
+    def read_swaps(self):
+        return self.swaps
 
     def read_psi(self):
         return self.psi
@@ -345,6 +403,16 @@ class TestPressureEvent(unittest.TestCase):
         g = guard(host, dry_run=False)
         self.assertFalse(g.handle_pressure_event(100.0))
         self.assertEqual(host.killed, [])
+
+    def test_free_zram_swap_is_not_headroom(self):
+        host = FakeHost()
+        host.meminfo = meminfo(GIB, swap_free=8 * GIB)
+        host.swaps = swaps(("/dev/zram0", 8 * GIB, 0))
+        host.running = {CT(123): 20 * GIB}
+        g = guard(host, dry_run=False)
+        self.assertTrue(g.handle_pressure_event(100.0))
+        self.assertEqual(host.killed, [CT(123)])
+        self.assertEqual(g.last_headroom, GIB)
 
     def test_kill_least_important_and_schedule_restart(self):
         host = FakeHost()
@@ -551,6 +619,8 @@ class TestMetrics(unittest.TestCase):
         self.assertIn("pve_memguard_dry_run 0\n", out)
         self.assertIn("pve_memguard_heartbeat_timestamp_seconds 130\n", out)
         self.assertIn("pve_memguard_headroom_bytes %d\n" % GIB, out)
+        self.assertIn("# HELP pve_memguard_headroom_bytes Host-wide headroom (MemAvailable"
+                      " + ARC above c_min + free swap that is not zram)", out)
         self.assertIn('pve_memguard_pressure_events_total{decision="kill"} 1\n', out)
         self.assertIn('pve_memguard_pressure_events_total{decision="no_victim"} 0\n', out)
         self.assertIn('pve_memguard_restart_pending{type="ct",vmid="123"} 1\n', out)
@@ -739,6 +809,15 @@ class TestSysHost(unittest.TestCase):
 
     def test_arcstats_missing_without_zfs(self):
         self.assertEqual(self.host.read_arcstats(), "")
+
+    def test_swaps_missing_without_swap_support(self):
+        self.assertEqual(self.host.read_swaps(), "")
+
+    def test_read_swaps(self):
+        os.makedirs(os.path.join(self.root, "proc"))
+        with open(os.path.join(self.root, "proc", "swaps"), "w") as fh:
+            fh.write(SWAPS)
+        self.assertEqual(self.host.read_swaps(), SWAPS)
 
     def test_load_ledger_survives_a_corrupt_state_file(self):
         for text in ("not json", "[]", '{"version": 1}'):
