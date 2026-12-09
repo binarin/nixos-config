@@ -29,6 +29,11 @@ def get_output_dir() -> Path:
     return Path.cwd() / "monitoring" / "generated" / "resources"
 
 
+# Grafana folder "infra" on monitor. The gcx service account can create and
+# edit dashboards there; in General it can only create them, not update them.
+DASHBOARD_FOLDER_UID = "dg66fusmitm9sc"
+
+
 def generate_dashboards(output_dir: Path | None = None) -> None:
     """Generate all dashboard JSON files in grafanactl-compatible format.
 
@@ -55,7 +60,10 @@ def generate_dashboards(output_dir: Path | None = None) -> None:
         manifest = Manifest(
             api_version="dashboard.grafana.app/v1beta1",
             kind=DashboardKind,
-            metadata=Metadata(name=dashboard.uid),
+            metadata=Metadata(
+                name=dashboard.uid,
+                annotations={"grafana.app/folder": DASHBOARD_FOLDER_UID},
+            ),
             spec=dashboard,
         )
 

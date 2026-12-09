@@ -2,6 +2,9 @@
   "apiVersion": "dashboard.grafana.app/v1beta1",
   "kind": "Dashboard",
   "metadata": {
+    "annotations": {
+      "grafana.app/folder": "dg66fusmitm9sc"
+    },
     "name": "disk-space-monitoring"
   },
   "spec": {
