@@ -8,7 +8,7 @@ let
   selfLib = self.lib.self;
 
   makeSystemConfig =
-    (import "${self}/lib/make-system-config.nix" {
+    (import "${inputs.common}/lib/make-system-config.nix" {
       inherit lib;
       nixos = "${inputs.nixpkgs}/nixos";
       userborn = inputs.system-manager.inputs.userborn;
