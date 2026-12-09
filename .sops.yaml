@@ -135,6 +135,14 @@ creation_rules:
         age:
           - *admin_demandred_binarin
           - *server_claude-nixos-config
+  - path_regex: secrets/claude-nixos-config/guest-tailnet-preauth-key
+    key_groups:
+      - pgp:
+          - *admin_binarin_gpg
+          - *admin_binarin_trezor_gpg
+        age:
+          - *admin_demandred_binarin
+          - *server_claude-nixos-config
   - path_regex: secrets/claude-nixos-config/user-binarin.yaml
     key_groups:
       - pgp:

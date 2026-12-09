@@ -36,6 +36,8 @@
         self.nixosModules.binarin-workstation
         inputs.common.nixosModules.binarin-podman
         self.nixosModules.tailscale
+        # Starts swan-lake's signed deploys, over its guest tailnet.
+        self.nixosModules.deploy-starter
       ];
 
       config = {
