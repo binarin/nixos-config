@@ -81,6 +81,5 @@
     nixos-hardware.follows = "common/nixos-hardware";
     stylix.follows = "common/stylix";
     niks3.follows = "common/niks3";
-    wprintidle-c.follows = "common/wprintidle-c";
   };
 }

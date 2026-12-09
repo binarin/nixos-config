@@ -1691,11 +1691,7 @@
           "stylix"
         ],
         "system-manager": "system-manager",
-        "treefmt-nix": "treefmt-nix_2",
-        "wprintidle-c": [
-          "common",
-          "wprintidle-c"
-        ]
+        "treefmt-nix": "treefmt-nix_2"
       }
     },
     "rust-overlay": {
