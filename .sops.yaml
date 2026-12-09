@@ -12,8 +12,6 @@ keys:
   - &server_nix-cache age1a4lwvtxlnz8vzhqva8cwvrvkumjdzeau6rmrwg0xu7tseyxe33zs5sw04d
   - &server_docker-on-nixos age1j6rw67wmjz4ngmnl57efxmfyytk7rj6swer6e677pl83s60u7spq5hjt6t
   - &server_qdevice age1hsfqzyxhmr5r6ekwmthpzfuser4g7ktt0m554u5zfnnxt8tff98sdmzagt
-  - &server_furfur age14uq5t9y9sapf54enpahql6ncfqvttrwwxk459vtkegu4slk9ef7s6pp2uw
-  - &user_furfur_binarin age14x23dhfj7juf3yqh94alefkrlz2zqncja3e5v5zrdk5axnhyddtsftse2r
   - &server_claude-nixos-config age17v0z2umczgg2wm5rh25ajt76l6dwe9ceqkyjm0svc2zty5emve2slchqpm
   - &user_claude-nixos-config_binarin age19xt3l3zrduegqqzcmu06qk0nsmmlcr2lae6qwjxxdxxnjqhlz3zqx4n6zd
   - &server_octopi age12yd5jn5h7lzyxmekc7qmtrzypylmz4fxc5uulz23xcm8al4ph5rqt7hkmw
@@ -132,30 +130,6 @@ creation_rules:
           - *admin_binarin_trezor_gpg
         age:
           - *user_demandred_binarin
-  - path_regex: secrets/furfur/secrets.yaml
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *server_furfur
-  - path_regex: secrets/furfur/tailscale-auth
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *server_furfur
-  - path_regex: secrets/furfur/user-binarin.yaml
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *user_furfur_binarin
   - path_regex: secrets/claude-nixos-config/secrets.yaml
     key_groups:
       - pgp:
@@ -252,14 +226,6 @@ creation_rules:
         age:
           - *admin_demandred_binarin
           - *user_paperless-nixos_binarin
-  - path_regex: secrets/furfur/user-binarin-age
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *server_furfur
   - path_regex: secrets/claude-nixos-config/user-binarin-age
     key_groups:
       - pgp:
@@ -375,5 +341,4 @@ creation_rules:
         age:
           - *admin_binarin
           - *admin_demandred_binarin
-          - *server_furfur
           - *server_murmur
