@@ -1,0 +1,486 @@
+{
+  "apiVersion": "dashboard.grafana.app/v1beta1",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "network-link-health"
+  },
+  "spec": {
+    "annotations": {},
+    "editable": true,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 0,
+    "panels": [
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 0
+        },
+        "id": 0,
+        "panels": [],
+        "title": "Carrier Changes",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "uid": "P4169E866C3094E38"
+        },
+        "description": "Total carrier changes per host and physical NIC over the dashboard time range, highest first. A boot or replug accounts for up to 4.",
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Carrier Changes"
+              },
+              "properties": [
+                {
+                  "id": "decimals",
+                  "value": 0
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 8,
+          "x": 0,
+          "y": 1
+        },
+        "repeatDirection": "h",
+        "targets": [
+          {
+            "expr": "sort_desc(sum by (bhost, device) (increase(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__range])))",
+            "format": "table",
+            "instant": true,
+            "range": false,
+            "refId": "carrier"
+          }
+        ],
+        "title": "Carrier Changes over Range",
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": {
+                "Time": true
+              },
+              "indexByName": {
+                "Value": 2,
+                "bhost": 0,
+                "device": 1
+              },
+              "renameByName": {
+                "Value": "Carrier Changes",
+                "bhost": "Host",
+                "device": "Device"
+              }
+            }
+          },
+          {
+            "id": "sortBy",
+            "options": {
+              "fields": {},
+              "sort": [
+                {
+                  "desc": true,
+                  "field": "Carrier Changes"
+                }
+              ]
+            }
+          }
+        ],
+        "transparent": false,
+        "type": "table"
+      },
+      {
+        "datasource": {
+          "uid": "P4169E866C3094E38"
+        },
+        "description": "Carrier changes per host and physical NIC in each interval. While a link is down the host's metrics have a gap; the counter catches up when they resume.",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "bars",
+              "fillOpacity": 80,
+              "gradientMode": "none",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "showPoints": "auto",
+              "spanNulls": false
+            },
+            "decimals": 0,
+            "min": 0,
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 16,
+          "x": 8,
+          "y": 1
+        },
+        "interval": "1m",
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "repeatDirection": "h",
+        "targets": [
+          {
+            "expr": "sum by (bhost, device) (increase(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "legendFormat": "{{ bhost }} {{ device }}",
+            "refId": ""
+          }
+        ],
+        "title": "Carrier Changes per Interval",
+        "transparent": false,
+        "type": "timeseries"
+      },
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 11
+        },
+        "id": 0,
+        "panels": [],
+        "title": "Link State",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "uid": "P4169E866C3094E38"
+        },
+        "description": "Negotiated link speed per host and physical NIC; a drop shows a downshift. Unknown speeds (-1) are hidden.",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 10,
+              "gradientMode": "none",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "showPoints": "auto",
+              "spanNulls": false
+            },
+            "min": 0,
+            "unit": "bps"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 12
+        },
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "repeatDirection": "h",
+        "targets": [
+          {
+            "expr": "node_network_speed_bytes{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"} * 8 > 0",
+            "legendFormat": "{{ bhost }} {{ device }}",
+            "refId": ""
+          }
+        ],
+        "title": "Link Speed",
+        "transparent": false,
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "uid": "P4169E866C3094E38"
+        },
+        "description": "Operational state per host and physical NIC (node_network_up). Gaps mean the host's metrics were missing.",
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {
+                "options": {
+                  "0": {
+                    "color": "red",
+                    "index": 0,
+                    "text": "Down"
+                  },
+                  "1": {
+                    "color": "green",
+                    "index": 1,
+                    "text": "Up"
+                  }
+                },
+                "type": "value"
+              }
+            ]
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 12
+        },
+        "options": {
+          "alignValue": "left",
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": false
+          },
+          "mergeValues": true,
+          "perPage": 20,
+          "rowHeight": 0.9,
+          "showValue": "never",
+          "tooltip": {
+            "mode": "single",
+            "sort": "asc"
+          }
+        },
+        "repeatDirection": "h",
+        "targets": [
+          {
+            "expr": "node_network_up{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}",
+            "legendFormat": "{{ bhost }} {{ device }}",
+            "refId": ""
+          }
+        ],
+        "title": "Link Up",
+        "transparent": false,
+        "type": "state-timeline"
+      },
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 20
+        },
+        "id": 0,
+        "panels": [],
+        "title": "Errors and Drops",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "uid": "P4169E866C3094E38"
+        },
+        "description": "Receive and transmit errors per host and physical NIC in each interval.",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 10,
+              "gradientMode": "none",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "showPoints": "auto",
+              "spanNulls": false
+            },
+            "decimals": 0,
+            "min": 0,
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 21
+        },
+        "interval": "1m",
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "repeatDirection": "h",
+        "targets": [
+          {
+            "expr": "sum by (bhost, device) (increase(node_network_receive_errs_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "legendFormat": "{{ bhost }} {{ device }} rx",
+            "refId": "rx"
+          },
+          {
+            "expr": "sum by (bhost, device) (increase(node_network_transmit_errs_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "legendFormat": "{{ bhost }} {{ device }} tx",
+            "refId": "tx"
+          }
+        ],
+        "title": "Errors per Interval",
+        "transparent": false,
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "uid": "P4169E866C3094E38"
+        },
+        "description": "Receive and transmit drops per host and physical NIC in each interval.",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 10,
+              "gradientMode": "none",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "showPoints": "auto",
+              "spanNulls": false
+            },
+            "decimals": 0,
+            "min": 0,
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 21
+        },
+        "interval": "1m",
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "repeatDirection": "h",
+        "targets": [
+          {
+            "expr": "sum by (bhost, device) (increase(node_network_receive_drop_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "legendFormat": "{{ bhost }} {{ device }} rx",
+            "refId": "rx"
+          },
+          {
+            "expr": "sum by (bhost, device) (increase(node_network_transmit_drop_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\", device=~\"$device\"}[$__interval]))",
+            "legendFormat": "{{ bhost }} {{ device }} tx",
+            "refId": "tx"
+          }
+        ],
+        "title": "Drops per Interval",
+        "transparent": false,
+        "type": "timeseries"
+      }
+    ],
+    "refresh": "5m",
+    "schemaVersion": 41,
+    "tags": [
+      "generated",
+      "infrastructure",
+      "network"
+    ],
+    "templating": {
+      "list": [
+        {
+          "allowCustomValue": true,
+          "auto": false,
+          "auto_count": 30,
+          "auto_min": "10s",
+          "current": {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          "datasource": {
+            "uid": "P4169E866C3094E38"
+          },
+          "includeAll": true,
+          "label": "Host",
+          "multi": true,
+          "name": "host",
+          "query": "label_values(node_network_carrier_changes_total{device=~\"(en|eth)[^.]*\"}, bhost)",
+          "refresh": 2,
+          "skipUrlSync": false,
+          "sort": 1,
+          "type": "query"
+        },
+        {
+          "allowCustomValue": true,
+          "auto": false,
+          "auto_count": 30,
+          "auto_min": "10s",
+          "current": {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          "datasource": {
+            "uid": "P4169E866C3094E38"
+          },
+          "includeAll": true,
+          "label": "Device",
+          "multi": true,
+          "name": "device",
+          "query": "label_values(node_network_carrier_changes_total{bhost=~\"$host\", device=~\"(en|eth)[^.]*\"}, device)",
+          "refresh": 2,
+          "skipUrlSync": false,
+          "sort": 1,
+          "type": "query"
+        }
+      ]
+    },
+    "time": {
+      "from": "now-7d",
+      "to": "now"
+    },
+    "timepicker": {
+      "hidden": false,
+      "refresh_intervals": [
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ]
+    },
+    "timezone": "browser",
+    "title": "Network Link Health",
+    "uid": "network-link-health"
+  }
+}
