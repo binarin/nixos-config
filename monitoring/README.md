@@ -19,6 +19,7 @@ monitoring/
     dashboards/
       __init__.py
       disk_space.py        # Disk space dashboard definition
+      memory.py            # Host memory dashboard (RAM, swap, zram, guests)
     alerts/
       __init__.py
       disk_space.py        # Disk space alert rules definition

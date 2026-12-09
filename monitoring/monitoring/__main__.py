@@ -12,7 +12,11 @@ from grafana_foundation_sdk.cog.encoder import JSONEncoder
 from grafana_foundation_sdk.models.resource import DashboardKind, Manifest, Metadata
 
 from .alerts import build_disk_space_alerts
-from .dashboards import build_disk_space_dashboard, build_network_links_dashboard
+from .dashboards import (
+    build_disk_space_dashboard,
+    build_memory_dashboard,
+    build_network_links_dashboard,
+)
 
 
 def get_output_dir() -> Path:
@@ -43,6 +47,7 @@ def generate_dashboards(output_dir: Path | None = None) -> None:
     for dashboard_builder in (
         build_disk_space_dashboard(),
         build_network_links_dashboard(),
+        build_memory_dashboard(),
     ):
         dashboard = dashboard_builder.build()
 

@@ -10,6 +10,7 @@ from grafana_foundation_sdk.cog.encoder import JSONEncoder
 
 from monitoring.dashboards import (
     build_disk_space_dashboard,
+    build_memory_dashboard,
     build_network_links_dashboard,
 )
 from monitoring.dashboards.network_links import PHYSICAL_NIC_REGEX
@@ -128,3 +129,62 @@ class TestNetworkLinksDashboard:
             assert f'device=~"{PHYSICAL_NIC_REGEX}"' in expr
             assert 'bhost=~"$host"' in expr
             assert 'device=~"$device"' in expr
+
+
+def _exprs(dashboard):
+    return [
+        target.expr
+        for panel in dashboard.panels
+        for target in (getattr(panel, "targets", None) or [])
+    ]
+
+
+class TestMemoryDashboard:
+    """Tests for the host memory dashboard."""
+
+    def test_has_required_properties(self):
+        dashboard = build_memory_dashboard().build()
+        assert dashboard.uid == "host-memory"
+        assert dashboard.title == "Host Memory"
+        assert "generated" in dashboard.tags
+
+    def test_json_serializable(self):
+        dashboard = build_memory_dashboard().build()
+        parsed = json.loads(JSONEncoder(sort_keys=True, indent=2).encode(dashboard))
+        assert parsed["uid"] == "host-memory"
+
+    def test_bhost_variable_defaults_to_raum(self):
+        dashboard = build_memory_dashboard().build()
+        (variable,) = dashboard.templating.list_val
+        assert variable.name == "bhost"
+        assert variable.current.value == "raum"
+
+    def test_rows(self):
+        dashboard = build_memory_dashboard().build()
+        rows = [p.title for p in dashboard.panels if p.type_val == "row"]
+        assert rows == ["Host", "zram", "Guests"]
+
+    def test_every_query_selects_the_host(self):
+        dashboard = build_memory_dashboard().build()
+        exprs = _exprs(dashboard)
+        assert exprs
+        for expr in exprs:
+            assert 'bhost="$bhost"' in expr, expr
+
+    def test_uses_the_collector_metrics(self):
+        exprs = " ".join(_exprs(build_memory_dashboard().build()))
+        for metric in [
+            "pve_memory_zram_orig_data_bytes",
+            "pve_memory_zram_compr_data_bytes",
+            "pve_memory_zram_mem_used_total_bytes",
+            "pve_memory_zram_mem_limit_bytes",
+            "pve_memory_zram_disksize_bytes",
+            "pve_memory_guest_current_bytes",
+            "pve_memory_guest_max_bytes",
+            "pve_memory_guest_swap_current_bytes",
+            "pve_memory_guest_swap_max_bytes",
+            "pve_memory_guest_events_total",
+            "pve_memory_guest_pressure_waiting_seconds_total",
+            "pve_memory_guest_pressure_stalled_seconds_total",
+        ]:
+            assert metric in exprs, metric
