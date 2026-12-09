@@ -1,0 +1,97 @@
+#+title: SL-0281 memory collector for PVE hosts and a swap/zram-aware memory dashboard
+#+filetags: :pve:raum:memory:monitoring:
+
+* Inputs
+- Ticket brief SL-281 (authoritative). Related: SL-79 (zram on raum,
+  nixos-config#462), SL-81 (pve-memguard), SL-280 (network dashboard, same
+  tool).
+
+* Status
+- [X] collector =pve-memory-textfile= + unit tests
+  (=ansible/playbooks/pve/files/pve_memory_textfile.py=,
+  =test_pve_memory_textfile.py=), unit and timer, =tasks/memory-textfile.yml=
+  imported in =main.yml='s =monitoring= play (all =pve= hosts)
+- [X] dashboard =host-memory= (=monitoring/monitoring/dashboards/memory.py=),
+  generated JSON committed
+- [ ] deploy the collector (binarin)
+- [ ] push the dashboard (binarin)
+- [ ] after SL-79 and the collector are deployed: check the zram and guest
+  rows show raum's data
+
+* Collector
+- Every 15 s (=OnUnitActiveSec=15s=, =AccuracySec=1s=), oneshot with
+  =TimeoutStartSec=10s=, writes =/var/lib/node_exporter/pve_memory.prom=
+  atomically (temp file + rename, mode 0644), like pve-lxc-volume-textfile.
+- Reads only =/sys=: no =pct=/=qm=, no =/etc/pve= (pmxcfs can hang under
+  memory pressure), so guests carry =type= and =vmid=, no name.
+- Files that vanish mid-read (a guest stopping) are skipped, not errors.
+- Metrics, all with =bhost= from vmagent:
+  - zram, label =device=, one set per =/sys/block/zram*=, none without zram:
+    =pve_memory_zram_info{comp_algorithm}= (1),
+    =pve_memory_zram_disksize_bytes=, =pve_memory_zram_orig_data_bytes=,
+    =pve_memory_zram_compr_data_bytes=, =pve_memory_zram_mem_used_total_bytes=,
+    =pve_memory_zram_mem_limit_bytes= (0 = no limit, as the kernel reports it),
+    =pve_memory_zram_mem_used_max_bytes=, =pve_memory_zram_same_pages=,
+    =pve_memory_zram_huge_pages= (page counts, as in mm_stat). mm_stat field
+    order from the kernel's zram.rst; fewer or more fields are tolerated.
+  - per guest, labels =type= (=ct=: =/sys/fs/cgroup/lxc/<vmid>=, =vm=:
+    =/sys/fs/cgroup/qemu.slice/<vmid>.scope=) and =vmid=:
+    =pve_memory_guest_current_bytes=, =pve_memory_guest_max_bytes=,
+    =pve_memory_guest_swap_current_bytes=, =pve_memory_guest_swap_max_bytes=
+    (the two limits are omitted when "max", not +Inf, so ratios against them
+    just drop out), =pve_memory_guest_anon_bytes= / =_file_bytes= (memory.stat),
+    =pve_memory_guest_events_total{event}= (every memory.events key: low,
+    high, max, oom, oom_kill, oom_group_kill), and
+    =pve_memory_guest_pressure_waiting_seconds_total= (some) /
+    =pve_memory_guest_pressure_stalled_seconds_total= (full), named like
+    node_exporter's =node_pressure_memory_*=.
+  - =pve_memory_textfile_timestamp_seconds=: last successful run.
+
+* Dashboard =host-memory= ("Host Memory"), variable =bhost= (default raum)
+- Host: memory breakdown stacked to MemTotal (Anon, page cache =Cached +
+  Buffers - Shmem=, Shmem, ZFS ARC, Other = the rest of used memory
+  incl. slab and zram, Free); MemAvailable, + ARC above c_min, + SwapFree
+  (pve-memguard's headroom; its daemon figure =pve_memguard_headroom_bytes=
+  only after its first pressure event); pve-memguard pressure events by
+  decision; PSI some/full; major faults and OOM kills; swap used and
+  SwapCached; swap in/out (pages × 4096); ARC size/c/c_min/c_max.
+- zram: stored vs compressed vs RAM used; ratio with the algorithm in the
+  legend; RAM used against mem_limit (when > 0) and stored against disksize.
+- Guests: memory.current / memory.max, swap.current / swap.max, top 10 by
+  memory and by swap (bar gauges, now), PSI some and full, memory.events
+  max/oom_kill increases.
+- Rates use =[$__interval]= (MetricsQL counts the sample before the window).
+
+* Validation (agent, 2026-12-09)
+- =cd ansible/playbooks/pve/files && python3 -m unittest=: 161 tests pass.
+- Smoke run on the dev box (real =/sys/block/zram0=, cgroups =user.slice= /
+  =system.slice= linked in as a CT and a VM under a temp sys root): output
+  as expected, ~1 ms; =promtool check metrics= passes.
+- =ansible-playbook --syntax-check playbooks/pve/main.yml= passes with the
+  main checkout's =ext-roles=/=ext-collections=; =--tags monitoring
+  --list-tasks= lists the new tasks.
+- =pytest monitoring/tests=: 17 pass. =monitoring generate= then
+  =nix fmt monitoring/= leaves git clean; =disk-space-monitoring.json= is
+  unchanged. (=generate= alone re-indents the alert YAML; CI runs =nix fmt=
+  after it.) =nix build .#monitoring= builds.
+- Every dashboard query run read-only against VictoriaMetrics with
+  =bhost="raum"=, =$__interval=1m=: all host queries return raum's series;
+  =pve_memguard_headroom_bytes= has none (no pressure event yet); the zram
+  and guest queries parse and return nothing until the collector runs.
+
+* Commands for binarin
+Collector, from =ansible/= on the workstation:
+#+begin_src sh
+ansible-playbook playbooks/pve/main.yml --tags monitoring --limit raum --check --diff
+ansible-playbook playbooks/pve/main.yml --tags monitoring --limit raum
+#+end_src
+Then on raum:
+#+begin_src sh
+systemctl list-timers pve-memory-textfile.timer
+cat /var/lib/node_exporter/pve_memory.prom
+#+end_src
+Dashboard, from the repo root in the dev shell (grafanactl context as in
+=monitoring/README.md=):
+#+begin_src sh
+grafanactl resources push -p monitoring/generated/resources/dashboards/
+#+end_src
