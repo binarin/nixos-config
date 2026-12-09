@@ -35,7 +35,7 @@ while read -r line; do
     chmod 0600 "$target"
 done < <(nix eval "$(pwd)#nixosConfigurations.$host.config.services.openssh.hostKeys" --json | jq '.[]|.path' -r)
 
-binarin_age=$(nix eval "$(pwd)#nixosConfigurations.furfur.config.home-manager.users.binarin.sops.age.keyFile" --json | jq . -r)
+binarin_age=$(nix eval "$(pwd)#nixosConfigurations.$host.config.home-manager.users.binarin.sops.age.keyFile" --json | jq . -r)
 binarin_age_dir=$(dirname $binarin_age)
 
 install -d -m700 "$temp/persist/home/binarin"
@@ -47,8 +47,8 @@ install -d -m700 "$temp/$binarin_age_dir"
 sops decrypt "secrets/$host/user-binarin-age" > "$temp/$binarin_age"
 chmod 0600 "$temp/$binarin_age"
 
-binarin_uid=$(nix eval "$(pwd)#nixosConfigurations.furfur.config.users.users.binarin.uid")
-binarin_gid=$(nix eval "$(pwd)#nixosConfigurations.furfur.config.users.groups.binarin.gid")
+binarin_uid=$(nix eval "$(pwd)#nixosConfigurations.$host.config.users.users.binarin.uid")
+binarin_gid=$(nix eval "$(pwd)#nixosConfigurations.$host.config.users.groups.binarin.gid")
 
 nix \
     run github:nix-community/nixos-anywhere -- \

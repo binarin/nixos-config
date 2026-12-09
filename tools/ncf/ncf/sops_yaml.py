@@ -240,7 +240,7 @@ class SopsYaml:
 
         Args:
             machine: Machine name
-            server_anchor: Server age key anchor name (e.g., "server_furfur")
+            server_anchor: Server age key anchor name (e.g., "server_claude-nixos-config")
             admin_key: Admin key anchor name
 
         Returns:

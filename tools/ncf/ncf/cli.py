@@ -616,7 +616,7 @@ def ci_fake_unlock_cmd():
 @ci_app.command("build-path")
 def ci_build_path_cmd(
     entry: str = typer.Argument(
-        help="Matrix entry (e.g., d:media, c:furfur, p:ncf, s:default)"
+        help="Matrix entry (e.g., d:media, c:iso, p:ncf, s:default)"
     ),
 ):
     """Output the nix build path for a matrix entry.
@@ -633,7 +633,7 @@ def ci_build_path_cmd(
 @ci_app.command("expand-matrix-entry")
 def ci_expand_matrix_entry_cmd(
     entry: str = typer.Argument(
-        help="Matrix entry (e.g., d:media, c:furfur, p:ncf, s:default)"
+        help="Matrix entry (e.g., d:media, c:iso, p:ncf, s:default)"
     ),
 ):
     """Expand a matrix entry prefix to a human-readable name.
