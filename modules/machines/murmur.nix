@@ -171,7 +171,7 @@ in
         home-manager.sharedModules = [
           inputs.common.homeModules.local-checkout-links
           inputs.common.homeModules.osc-copy
-          self.homeModules.home-misc
+          inputs.common.homeModules.home-misc
         ];
         home-manager.extraSpecialArgs = {
           self'.packages = self.packages.x86_64-linux;
@@ -235,9 +235,11 @@ in
         inputs.common.homeModules.niri-kanshi
         inputs.common.homeModules.direnv
         inputs.common.homeModules.xdg-autostart
-        self.homeModules.binarin-baseline
+        inputs.common.homeModules.binarin-baseline
+        self.homeModules.impermanence
         self.homeModules.binarin-ssh
-        self.homeModules.standalone-home-manager-zsh
+        inputs.common.homeModules.standalone-home-manager-zsh
+        self.homeModules.work-zsh
         inputs.common.homeModules.desktop-essentials
         inputs.common.homeModules.claude-code
         inputs.common.homeModules.pi-coding-agent

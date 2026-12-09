@@ -85,7 +85,7 @@ let
       home-manager.sharedModules = [
         inputs.common.homeModules.local-checkout-links
         inputs.common.homeModules.osc-copy
-        self.homeModules.home-misc
+        inputs.common.homeModules.home-misc
       ];
       home-manager.extraSpecialArgs = {
         self'.packages = self.packages.x86_64-linux;
@@ -114,39 +114,6 @@ in
     };
   };
 
-  flake.homeModules.standalone-home-manager-zsh =
-    { lib, ... }:
-    {
-      key = "nixos-config.modules.home.standalone-home-manager-zsh";
-      programs.zsh.envExtra = ''
-        export BK_OTEL_ENABLED=false
-
-        if [[ -f $HOME/.nix-profile/bin/zsh ]]; then
-            export SHELL=$HOME/.nix-profile/bin/zsh
-        fi
-
-        # Ensure system-manager's /run/current-system/sw/bin is in PATH
-        # (not guaranteed via /etc/environment on non-NixOS when PAM skips it)
-        local sw_bin="/run/current-system/sw/bin"
-        if [[ -d $sw_bin && ":$PATH:" != *":$sw_bin:"* ]]; then
-            export PATH="$sw_bin:$PATH"
-        fi
-
-        if [[ !( $PATH == *$HOME/.local/bin* ) ]]; then
-            export PATH="$HOME/.local/bin:$PATH"
-        fi
-
-        if [[ -f $HOME/.cargo/env ]] ; then
-            . "$HOME/.cargo/env"
-        fi
-
-        if [ -e '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' ]; then
-            . '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
-        fi
-
-      '';
-    };
-
   flake.homeModules.b-dev-kvm-configuration =
     {
       config,
@@ -160,8 +127,10 @@ in
       key = "nixos-config.modules.home.b-dev-kvm-configuration";
       imports = [
         inputs.common.homeModules.binarin-zsh
-        self.homeModules.binarin-baseline
-        self.homeModules.standalone-home-manager-zsh
+        inputs.common.homeModules.binarin-baseline
+        self.homeModules.impermanence
+        inputs.common.homeModules.standalone-home-manager-zsh
+        self.homeModules.work-zsh
         inputs.common.homeModules.interactive-cli
         self.homeModules.interactive-cli-local
         self.homeModules.git
