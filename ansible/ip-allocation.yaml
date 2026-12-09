@@ -101,12 +101,6 @@ ip_allocation:
         _type: leaf
         address: 192.168.2.3
         mac: null
-  furfur:
-    home:
-      primary:
-        _type: leaf
-        address: 192.168.2.18
-        mac: null
   galayou-g2:
     home:
       primary:
