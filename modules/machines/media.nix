@@ -886,6 +886,30 @@ in
         services.immich = {
           enable = true;
           mediaLocation = "/mnt/immich";
+          # openexr 3.5.4 (via pillow-jxl-plugin) pins build/scikit-build-core
+          # newer than nixos-26.11 ships; nixpkgs only turns "==" into ">=".
+          # Drop the minimums for immich-ml only. Remove once nixpkgs fixes
+          # python3Packages.openexr.
+          package = pkgs.immich.overrideAttrs (
+            finalAttrs: old: {
+              passthru = old.passthru // {
+                machine-learning = pkgs.immich-ml.override {
+                  immich = finalAttrs.finalPackage;
+                  python3 = pkgs.python3.override {
+                    packageOverrides = pyFinal: pyPrev: {
+                      openexr = pyPrev.openexr.overridePythonAttrs (oldPy: {
+                        postPatch = (oldPy.postPatch or "") + ''
+                          substituteInPlace pyproject.toml \
+                            --replace-fail '"scikit-build-core>=1.1.1"' '"scikit-build-core"' \
+                            --replace-fail '"build>=1.6.1"' '"build"'
+                        '';
+                      });
+                    };
+                  };
+                };
+              };
+            }
+          );
         };
 
         # immich-stack: groups similar photos into stacks + fixes trash orphans.
