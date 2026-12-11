@@ -49,7 +49,8 @@ jobs:
         run: nix build .#checks.x86_64-linux.nct-clippy --print-build-logs
       - name: cargo test
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml
-      - name: cargo test (ignored integration tests, need a working nix store)
-        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored
+      # heavy_* tests run in nightly-heavy.yaml instead.
+      - name: cargo test (ignored integration tests minus heavy_*, need a working nix store)
+        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored --skip heavy_
       - name: build flake package
         run: nix build .#nct --print-build-logs

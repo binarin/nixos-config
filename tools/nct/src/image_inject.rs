@@ -268,10 +268,12 @@ mod tests {
     /// End-to-end: build the real zeroclaw cloud image, inject a fake key,
     /// and verify it lands at the right path with the right contents + perms.
     /// Ignored by default (needs nix + libguestfs-with-appliance on PATH +
-    /// network for any git deps). Run via `cargo test -- --ignored`.
+    /// network for any git deps). Heavy tests carry the `heavy_` prefix: PR CI
+    /// skips them and the nightly `nightly-heavy` workflow runs them. Run
+    /// locally via `cargo test -- --ignored heavy_`.
     #[test]
     #[ignore]
-    fn inject_into_real_cloud_image() {
+    fn heavy_inject_into_real_cloud_image() {
         use std::process::Command;
         // 1. Build the image.
         let out = Command::new("nix")
