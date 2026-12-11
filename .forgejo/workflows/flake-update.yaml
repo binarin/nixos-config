@@ -36,6 +36,8 @@ jobs:
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - name: Build caddy-with-cloudflare-dns and update hash if needed
         run: |
           # Try building caddy-with-cloudflare-dns with --rebuild to force hash verification
@@ -77,6 +79,8 @@ jobs:
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - name: Update nixpkgs-trezor-agent to match main nixpkgs
         run: nix run .#update-trezor-agent
       - name: Run the resulting agent
@@ -105,6 +109,8 @@ jobs:
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - id: define
         run: |
           echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"
@@ -123,10 +129,11 @@ jobs:
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/build-nix
         with:
           config: ${{ matrix.config }}
-          output-link: temp-result/${{ matrix.config }}
   create-pr:
     runs-on: native
     needs: build-configs

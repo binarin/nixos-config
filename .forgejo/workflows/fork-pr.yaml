@@ -31,6 +31,8 @@ jobs:
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
       - run: nix run .#swl -- ci env
       - uses: ./.forgejo/actions/fake-unlock
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - id: define
         run: |
           echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"
@@ -52,6 +54,8 @@ jobs:
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
       - run: nix run .#swl -- ci env
       - uses: ./.forgejo/actions/fake-unlock
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/build-nix
         with:
           config: ${{ matrix.config }}

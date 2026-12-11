@@ -12,6 +12,8 @@ jobs:
     - uses: ./.forgejo/actions/git-crypt-unlock
       with:
         git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
+    # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+    - run: nix run .#ci-gcroot -- inputs
     - name: Set git username for commits
       run: 'git config user.name "Docker Image Updater" '
     - name: Set git email for commits

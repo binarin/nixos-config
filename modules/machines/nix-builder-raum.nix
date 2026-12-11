@@ -32,7 +32,10 @@ in
 
   clan.inventory.instances.forgejo-runner.roles.runner.machines.nix-builder-raum.settings = {
     count = 2;
-    hostPackages = [ inputs.niks3.packages.x86_64-linux.niks3 ];
+    hostPackages = [
+      inputs.niks3.packages.x86_64-linux.niks3
+      self.packages.${system}.ci-gcroot
+    ];
     supplementaryGroups = [
       "podman"
       "nix-access-tokens"

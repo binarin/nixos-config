@@ -19,6 +19,8 @@ jobs:
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
       - run: nix run .#swl -- ci env
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - name: run ncf tests
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.default --command pytest tools/ncf -v
 
@@ -32,6 +34,8 @@ jobs:
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
       - run: nix run .#swl -- ci env
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - name: run monitoring tests
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.default --command pytest monitoring/tests -v
 
@@ -45,15 +49,17 @@ jobs:
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
       - run: nix run .#swl -- ci env
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - name: clippy (native nci check)
-        run: nix build .#checks.x86_64-linux.nct-clippy --print-build-logs
+        run: nix run .#ci-gcroot -- build .#checks.x86_64-linux.nct-clippy --name checks-nct-clippy --print-build-logs
       - name: cargo test
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml
       # heavy_* tests run in the nct-heavy-tests job instead.
       - name: cargo test (ignored integration tests minus heavy_*, need a working nix store)
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored --skip heavy_
       - name: build flake package
-        run: nix build .#nct --print-build-logs
+        run: nix run .#ci-gcroot -- build .#nct --name package-nct --print-build-logs
 
   nct-heavy-tests:
     name: nct heavy tests
@@ -65,5 +71,7 @@ jobs:
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
       - run: nix run .#swl -- ci env
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - name: cargo test (ignored heavy_* integration tests)
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored heavy_

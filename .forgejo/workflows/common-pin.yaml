@@ -16,4 +16,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           # swl check needs the merge base with the MR's base branch.
           fetch-depth: 0
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - run: nix run .#swl -- check

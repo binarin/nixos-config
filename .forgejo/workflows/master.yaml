@@ -21,6 +21,8 @@ jobs:
       configurations: ${{ steps.define.outputs.configurations }}
     steps:
       - uses: actions/checkout@v4
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - id: define
         run: |
           echo "$ACTIONS_ID_TOKEN_REQUEST_URL"
@@ -30,6 +32,8 @@ jobs:
     runs-on: native
     steps:
       - uses: actions/checkout@v4
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/cache-flake-inputs
         with:
           paths-file: ${{ runner.temp }}/flake-inputs.paths
@@ -54,6 +58,8 @@ jobs:
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
       - name: get artifact name
         id: artifact
         run: |
