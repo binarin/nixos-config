@@ -102,6 +102,8 @@ in
         POSTGRES_PORT=5432
         POSTGRES_USER=djangouser
       '';
+
+      musicWebdavPort = 8090;
     in
     {
       key = "nixos-config.modules.nixos.media-configuration";
@@ -971,6 +973,59 @@ in
           serviceName = "commafeed";
           protocol = "https";
           target = "localhost:${builtins.toString config.services.commafeed.environment.QUARKUS_HTTP_PORT}";
+        };
+
+        # WebDAV of the music library without auth: listens on loopback only and
+        # is published as a Tailscale Service, so only the lynx-lizard tailnet
+        # reaches it; read-only because anyone there can.
+        systemd.services.music-webdav = {
+          description = "Read-only WebDAV of /media/music";
+          after = [ "network.target" ];
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            ExecStart = lib.escapeShellArgs [
+              (lib.getExe pkgs.rclone)
+              "serve"
+              "webdav"
+              "/media/music"
+              "--read-only"
+              "--addr"
+              "127.0.0.1:${toString musicWebdavPort}"
+              "--config"
+              "/notfound" # rclone's "no config file" sentinel
+            ];
+            DynamicUser = true;
+            TemporaryFileSystem = "/media:ro";
+            BindReadOnlyPaths = [ "/media/music" ];
+            ProtectSystem = "strict";
+            ProtectHome = true;
+            PrivateTmp = true;
+            PrivateDevices = true;
+            NoNewPrivileges = true;
+            CapabilityBoundingSet = "";
+            RestrictAddressFamilies = [
+              "AF_INET"
+              "AF_INET6"
+              "AF_UNIX"
+            ];
+            RestrictNamespaces = true;
+            ProtectKernelTunables = true;
+            ProtectKernelModules = true;
+            ProtectControlGroups = true;
+            LockPersonality = true;
+            SystemCallArchitectures = "native";
+            SystemCallFilter = [ "@system-service" ];
+            Restart = "on-failure";
+            # rclone exits 143 on SIGTERM
+            SuccessExitStatus = 143;
+          };
+        };
+
+        services.tailscale.serve.services.music = {
+          serviceName = "music";
+          protocol = "http";
+          port = 80;
+          target = "localhost:${toString musicWebdavPort}";
         };
 
         services.commafeed = {
