@@ -7,6 +7,16 @@ inputs:
 runs:
   using: composite
   steps:
+    # nix caches a clean git tree's source hash by commit alone, so an
+    # unlocked checkout (plaintext) must not share nix's cache with locked
+    # checkouts (ciphertext) of the same commit. Applies to later steps.
+    - name: use a nix cache dir for unlocked checkouts
+      shell: bash
+      run: |
+        dir="${XDG_CACHE_HOME:-$HOME/.cache}/nix-git-crypt-unlocked"
+        mkdir -p "$dir"
+        echo "NIX_CACHE_HOME=$dir" >> "$FORGEJO_ENV"
+        echo "NIX_CACHE_HOME=$dir"
     - name: unlock git-crypt
       shell: bash
       env:

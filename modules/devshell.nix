@@ -31,6 +31,8 @@
         "PATH"
         "SSL_CERT_FILE"
         "NIX_SSL_CERT_FILE"
+        # Set by the git-crypt-unlock action
+        "NIX_CACHE_HOME"
         # XDG Base Directory Specification
         "XDG_CACHE_HOME"
         "XDG_CONFIG_HOME"
