@@ -11,9 +11,9 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1.0"
 clap = { version = "4.5", features = ["derive"] }
-nix-bindings-store = { git = "https://github.com/nixops4/nix-bindings-rust" }
-nix-bindings-expr = { git = "https://github.com/nixops4/nix-bindings-rust" }
-nix-bindings-flake = { git = "https://github.com/nixops4/nix-bindings-rust" }
+nix-bindings-store = "0.3"
+nix-bindings-expr = "0.3"
+nix-bindings-flake = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"

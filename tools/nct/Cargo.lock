@@ -245,7 +245,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -421,8 +421,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-bdwgc-sys"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "03e9579b6940c55d61bd4201918ec47111f55dafd728601084f3cd35fc397a92"
 dependencies = [
  "bindgen",
  "pkg-config",
@@ -430,8 +431,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-expr"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e868f90d9a83669ded0223863b27e035dc9d76cce9eb3c6456686e42841c891"
 dependencies = [
  "anyhow",
  "cstr",
@@ -448,8 +450,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-expr-sys"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f205da2d1d7b439bc7db1b9f23986bb2112b972dc8b51b214ad2c0bd4b1d9d48"
 dependencies = [
  "bindgen",
  "nix-bindings-store-sys",
@@ -459,8 +462,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-fetchers"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8bd04b4f4fa04fe7b93c34316e368df86be025609a9dfc76d5856cab171cb88"
 dependencies = [
  "anyhow",
  "cstr",
@@ -473,8 +477,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-fetchers-sys"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c252d643f1fe8680477271f912bb4de04a5f5ff22a9c9e04afa7df2c9564ef7c"
 dependencies = [
  "bindgen",
  "nix-bindings-util-sys",
@@ -483,8 +488,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-flake"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1af295b32f5c9e19665e4309a969c99c80045de0165cb23e1c19ef16cbca637"
 dependencies = [
  "anyhow",
  "cstr",
@@ -499,8 +505,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-flake-sys"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4191a7119087c571df124c4901064ee117649b5c4e7df0fbbe193e09f098859f"
 dependencies = [
  "bindgen",
  "nix-bindings-bdwgc-sys",
@@ -513,8 +520,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-store"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e75115bb92e8db0af1350b5a85b0b2801b64706cecba5e11d762f44ed4f5db62"
 dependencies = [
  "anyhow",
  "nix-bindings-store-sys",
@@ -526,8 +534,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-store-sys"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7bfdcf9b5ed22bf7785186065bd3bdcffb19731134e2ddd74e39b381b558fd7"
 dependencies = [
  "bindgen",
  "nix-bindings-util-sys",
@@ -537,8 +546,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-util"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f534359345cb823d6cb9fcb6ca072778981e79d80b1b6d3631e26ff329cb2d4"
 dependencies = [
  "anyhow",
  "nix-bindings-util-sys",
@@ -546,8 +556,9 @@ dependencies = [
 
 [[package]]
 name = "nix-bindings-util-sys"
-version = "0.2.2"
-source = "git+https://github.com/nixops4/nix-bindings-rust#23de26e2eeb9df5cf26edb6cd17e1fec5fded863"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "351eac115640cd4b1d6d0d5dbda0327da08b20b92dce1682259ded78659fd859"
 dependencies = [
  "bindgen",
  "pkg-config",
@@ -738,7 +749,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -885,7 +896,7 @@ dependencies = [
  "getrandom",
  "once_cell",
  "rustix 1.1.4",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
