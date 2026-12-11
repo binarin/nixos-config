@@ -858,6 +858,19 @@ in
           environmentFile = config.clan.core.vars.generators.atuin-db-env.files.env.path;
         };
 
+        # The DB host is a MagicDNS name, which does not resolve until
+        # tailscale has connected, some time after network-online.target.
+        # atuin exits on the first failed lookup, so keep restarting it.
+        systemd.services.atuin = {
+          after = [ "tailscaled.service" ];
+          wants = [ "tailscaled.service" ];
+          startLimitIntervalSec = 0;
+          serviceConfig = {
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
+        };
+
         services.samba.settings.Workspace = smbShareStandartOptions // {
           path = "/media/workspace";
         };
