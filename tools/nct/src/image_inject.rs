@@ -268,9 +268,9 @@ mod tests {
     /// End-to-end: build the real zeroclaw cloud image, inject a fake key,
     /// and verify it lands at the right path with the right contents + perms.
     /// Ignored by default (needs nix + libguestfs-with-appliance on PATH +
-    /// network for any git deps). Heavy tests carry the `heavy_` prefix: PR CI
-    /// skips them and the nightly `nightly-heavy` workflow runs them. Run
-    /// locally via `cargo test -- --ignored heavy_`.
+    /// network for any git deps). Heavy tests carry the `heavy_` prefix: the
+    /// `nct-tests` CI job skips them and they run in their own CI job,
+    /// `nct-heavy-tests`. Run locally via `cargo test -- --ignored heavy_`.
     #[test]
     #[ignore]
     fn heavy_inject_into_real_cloud_image() {

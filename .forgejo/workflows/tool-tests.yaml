@@ -49,8 +49,21 @@ jobs:
         run: nix build .#checks.x86_64-linux.nct-clippy --print-build-logs
       - name: cargo test
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml
-      # heavy_* tests run in nightly-heavy.yaml instead.
+      # heavy_* tests run in the nct-heavy-tests job instead.
       - name: cargo test (ignored integration tests minus heavy_*, need a working nix store)
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored --skip heavy_
       - name: build flake package
         run: nix build .#nct --print-build-logs
+
+  nct-heavy-tests:
+    name: nct heavy tests
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Later nix calls from PATH build against the MR heads in swl.toml (not
+      # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
+      - run: nix run .#swl -- ci env
+      - name: cargo test (ignored heavy_* integration tests)
+        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored heavy_
