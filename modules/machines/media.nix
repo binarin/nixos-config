@@ -993,6 +993,9 @@ in
               "127.0.0.1:${toString musicWebdavPort}"
               "--config"
               "/notfound" # rclone's "no config file" sentinel
+              # The default 5m cache hides new files from `mpc update`.
+              "--dir-cache-time"
+              "0"
             ];
             DynamicUser = true;
             TemporaryFileSystem = "/media:ro";
