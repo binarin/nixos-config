@@ -21,6 +21,18 @@ A root is never moved: nix registers it under the symlink's path, so a
 renamed link would no longer root anything. nix itself replaces a link
 atomically (new link beside it, then rename(2)), and a master slot is
 replaced by completing the new generation before the older ones go.
+
+Outputs that evaluation realises for an import from derivation (IFD) are
+rooted too, as `ifd-<drv-name>` in the slot of the call that evaluated
+them. Every nix call that evaluates runs with trace-import-from-derivation,
+which makes nix warn, on stderr, once per realisation request:
+
+  warning: built '<drv>^<outputs>' during evaluation due to an import from derivation
+
+whether the outputs were built, substituted or already valid. stderr is
+passed through unchanged while those lines are collected. The eval cache is
+off for these calls: a cached evaluation imports nothing and warns of
+nothing, so a rerun would lose the IFD roots of the run it replaces.
 """
 
 from __future__ import annotations
@@ -31,13 +43,31 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 MASTER_REF = "refs/heads/master"
 FLAKE_INPUTS_NAME = "flake-inputs"
+NIX_DEFAULT_NAME = "eval"
 GENERATION_PREFIX = "run-"
+IFD_LINK_PREFIX = "ifd-"
+
+# Given right after `nix` in every call that may evaluate.
+TRACE_IFD_OPTIONS = [
+    "--option",
+    "trace-import-from-derivation",
+    "true",
+    "--option",
+    "eval-cache",
+    "false",
+]
+
+IFD_WARNING = re.compile(
+    r"warning: built '([^']+)' during evaluation due to an import from derivation"
+)
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 USAGE = """\
 usage:
@@ -48,6 +78,12 @@ usage:
       nix build INSTALLABLE with its out-link in slot NAME (default: the
       installable's attribute path). nix's stdout is passed through, so
       --print-out-paths works.
+  ci-gcroot nix [--name NAME] -- NIX_ARG...
+      nix NIX_ARG..., for calls that only evaluate (nix flake check, nix
+      eval): roots what imports from derivation realise in slot NAME
+      (default: eval). stdout is passed through.
+  Each of these roots the outputs realised for imports from derivation as
+  ifd-<drv-name> in its slot.
   ci-gcroot prune [--mr-max-age-hours N] [--master-max-age-days N]
       Delete mr/ runs older than N hours (default 24) and master/ slots not
       replaced for N days (default 30).
@@ -175,6 +211,69 @@ def input_paths(archive: dict) -> set[str]:
     return paths
 
 
+class IfdTrace:
+    """Collects the DerivedPaths of nix's trace-import-from-derivation
+    warnings from stderr, fed in chunks as they arrive. A derivation reported
+    more than once (nix warns on every realisation request, and names only
+    the first derivation of a context) is kept once, with the union of its
+    outputs."""
+
+    def __init__(self) -> None:
+        self._pending = b""
+        self._outputs: dict[str, list[str]] = {}
+
+    def feed(self, chunk: bytes) -> None:
+        *lines, self._pending = (self._pending + chunk).split(b"\n")
+        for line in lines:
+            self._parse(line)
+
+    def close(self) -> None:
+        if self._pending:
+            self._parse(self._pending)
+            self._pending = b""
+
+    def _parse(self, line: bytes) -> None:
+        text = ANSI_ESCAPE.sub("", line.decode("utf-8", errors="replace"))
+        match = IFD_WARNING.search(text)
+        if not match:
+            return
+        drv, sep, outputs = match.group(1).partition("^")
+        if not sep or not drv.endswith(".drv") or not outputs:
+            return
+        known = self._outputs.setdefault(drv, [])
+        for output in outputs.split(","):
+            if output not in known:
+                known.append(output)
+
+    def derived_paths(self) -> list[str]:
+        """`<drv>^<out>[,<out>...]`, one per derivation, in the order first
+        seen."""
+        return [f"{drv}^{','.join(outputs)}" for drv, outputs in self._outputs.items()]
+
+
+def drv_name(drv: str) -> str:
+    """`/nix/store/<hash>-uwsm-0.27.2.drv` -> `uwsm-0.27.2`."""
+    base = Path(drv).name.removesuffix(".drv")
+    return base.split("-", 1)[1] if "-" in base else base
+
+
+def ifd_link_names(derived_paths: list[str]) -> dict[str, str]:
+    """The link name in the slot for each DerivedPath: `ifd-<drv-name>`; when
+    derivations of one name differ (several `SKILL.md`), each of them gets
+    the first 8 characters of its hash appended."""
+    drvs = [dp.partition("^")[0] for dp in derived_paths]
+    counts: dict[str, int] = {}
+    for drv in drvs:
+        counts[drv_name(drv)] = counts.get(drv_name(drv), 0) + 1
+    names = {}
+    for dp, drv in zip(derived_paths, drvs):
+        name = drv_name(drv)
+        if counts[name] > 1:
+            name = f"{name}-{Path(drv).name[:8]}"
+        names[dp] = sanitize(IFD_LINK_PREFIX + name)
+    return names
+
+
 # --- nix calls -------------------------------------------------------------
 
 
@@ -186,6 +285,44 @@ def run(cmd: list[str], *, capture: bool = False) -> subprocess.CompletedProcess
         stdout=subprocess.PIPE if capture else None,
         text=True,
         check=False,
+    )
+
+
+def write_stderr(data: bytes) -> None:
+    view = memoryview(data)
+    while view:
+        view = view[os.write(2, view) :]
+
+
+def run_traced(
+    cmd: list[str], *, capture: bool = False
+) -> tuple[subprocess.CompletedProcess, list[str]]:
+    """Runs `cmd` like `run`, its stderr passed through unchanged as it
+    arrives, and returns with it the DerivedPaths of the
+    import-from-derivation warnings in that stderr."""
+    trace = IfdTrace()
+    sys.stderr.flush()
+    proc = subprocess.Popen(
+        cmd, stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE
+    )
+
+    def pump() -> None:
+        fd = proc.stderr.fileno()
+        while chunk := os.read(fd, 65536):
+            write_stderr(chunk)
+            trace.feed(chunk)
+        trace.close()
+
+    pumper = threading.Thread(target=pump)
+    pumper.start()
+    stdout = proc.stdout.read().decode() if capture else None
+    returncode = proc.wait()
+    pumper.join()
+    proc.stderr.close()
+    if capture:
+        proc.stdout.close()
+    return subprocess.CompletedProcess(cmd, returncode, stdout, None), (
+        trace.derived_paths()
     )
 
 
@@ -209,20 +346,51 @@ def add_root(link: Path, store_path: str) -> None:
     )
 
 
+def root_ifd_outputs(slot: Path, derived_paths: list[str]) -> None:
+    """Roots each DerivedPath in `slot`. Evaluation has realised them, so
+    this builds nothing (and is not allowed to: an output that a failed
+    evaluation never got is left out). A failure is logged and ignored: the
+    job's own work does not depend on it."""
+    for dp, name in ifd_link_names(derived_paths).items():
+        cmd = [
+            "nix",
+            "build",
+            dp,
+            "--out-link",
+            str(slot / name),
+            "--max-jobs",
+            "0",
+            "--builders",
+            "",
+        ]
+        if run(cmd, capture=True).returncode == 0:
+            log(f"rooted {dp}, imported during evaluation, as {slot / name}")
+        else:
+            log(f"warning: could not root {dp}, imported during evaluation")
+
+
 # --- subcommands -----------------------------------------------------------
 
 
 def cmd_inputs(job: Job, nix_args: list[str]) -> int:
     # The flake.lock of the checkout stays as committed: later steps of the
     # job may read it.
-    archive = json.loads(
-        checked(
-            ["nix", "flake", "archive", "--json", "--no-write-lock-file", *nix_args],
-            capture=True,
-        )
-    )
+    cmd = [
+        "nix",
+        *TRACE_IFD_OPTIONS,
+        "flake",
+        "archive",
+        "--json",
+        "--no-write-lock-file",
+        *nix_args,
+    ]
+    result, ifd = run_traced(cmd, capture=True)
     slot = job.slot(FLAKE_INPUTS_NAME)
     slot.mkdir(parents=True, exist_ok=True)
+    root_ifd_outputs(slot, ifd)
+    if result.returncode != 0:
+        raise CommandFailed(cmd, result.returncode)
+    archive = json.loads(result.stdout)
     paths = sorted(input_paths(archive))
     # One link per store path, named after it, so jobs of a run that share
     # the slot add to it rather than overwrite each other's links.
@@ -236,13 +404,33 @@ def cmd_inputs(job: Job, nix_args: list[str]) -> int:
 def cmd_build(job: Job, installable: str, name: str, nix_args: list[str]) -> int:
     slot = job.slot(name)
     slot.mkdir(parents=True, exist_ok=True)
-    result = run(
-        ["nix", "build", installable, "--out-link", str(slot / "result"), *nix_args]
+    result, ifd = run_traced(
+        [
+            "nix",
+            *TRACE_IFD_OPTIONS,
+            "build",
+            installable,
+            "--out-link",
+            str(slot / "result"),
+            *nix_args,
+        ]
     )
+    root_ifd_outputs(slot, ifd)
     if result.returncode != 0:
         return result.returncode
     job.finish(slot)
     log(f"rooted {installable} in {slot}")
+    return 0
+
+
+def cmd_nix(job: Job, name: str, nix_args: list[str]) -> int:
+    slot = job.slot(name)
+    slot.mkdir(parents=True, exist_ok=True)
+    result, ifd = run_traced(["nix", *TRACE_IFD_OPTIONS, *nix_args])
+    root_ifd_outputs(slot, ifd)
+    if result.returncode != 0:
+        return result.returncode
+    job.finish(slot)
     return 0
 
 
@@ -343,6 +531,16 @@ def main(argv: list[str], env: dict[str, str]) -> int:
         return cmd_build(
             job, installable, name or name_from_installable(installable), nix_args
         )
+    if command == "nix":
+        if "--" not in args:
+            raise UsageError("nix: the nix arguments follow `--`")
+        split = args.index("--")
+        name, rest = take_option(args[:split], "--name")
+        if rest:
+            raise UsageError(f"nix: unexpected arguments: {' '.join(rest)}")
+        if not args[split + 1 :]:
+            raise UsageError("nix: no nix arguments after `--`")
+        return cmd_nix(job, name or NIX_DEFAULT_NAME, args[split + 1 :])
     raise UsageError(f"unknown command {command!r}")
 
 

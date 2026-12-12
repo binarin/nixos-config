@@ -79,6 +79,12 @@
           "big-parallel"
         ];
 
+        # No GC by the daemon in the middle of builds (clan-core's default
+        # min-free of 512 MiB): it deletes CI's unrooted paths at random. The
+        # hourly nix-gc and its valve below keep /nix in bounds. max-free,
+        # also set by clan-core, has no effect with min-free = 0.
+        nix.settings.min-free = 0;
+
         nix.extraOptions = ''
           build-dir = /nix/build
         '';

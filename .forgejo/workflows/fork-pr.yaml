@@ -24,7 +24,9 @@ jobs:
       - uses: ./.forgejo/actions/fake-unlock
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
-      - run: nix flake check
+      # Evaluates every matrix entry; ci-gcroot roots what imports from
+      # derivation realise, in slot flake-check.
+      - run: nix run .#ci-gcroot -- nix --name flake-check -- flake check
       - id: define
         run: |
           echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"

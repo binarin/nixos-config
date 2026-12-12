@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -120,6 +121,90 @@ def test_input_paths_are_collected_recursively_without_the_flake_itself():
     }
 
 
+# --- imports from derivation ------------------------------------------------
+
+
+def ifd_warning(derived_path: str) -> bytes:
+    return (
+        f"warning: built '{derived_path}' during evaluation due to an import"
+        " from derivation\n"
+    ).encode()
+
+
+def test_ifd_trace_parses_the_warning_and_ignores_other_lines():
+    trace = ci_gcroot.IfdTrace()
+    trace.feed(b"evaluation warning: 'system' has been renamed\n")
+    trace.feed(ifd_warning(f"{UWSM_DRV}^out"))
+    trace.feed(b"warning: Git tree '/src' is dirty\n")
+    trace.close()
+    assert trace.derived_paths() == [f"{UWSM_DRV}^out"]
+
+
+def test_ifd_trace_parses_the_coloured_warning():
+    trace = ci_gcroot.IfdTrace()
+    trace.feed(
+        b"\x1b[35;1mwarning:\x1b[0m built '" + UWSM_DRV.encode() + b"^out'"
+        b" during evaluation due to an import from derivation\n"
+    )
+    trace.close()
+    assert trace.derived_paths() == [f"{UWSM_DRV}^out"]
+
+
+def test_ifd_trace_joins_lines_split_across_chunks_and_a_last_unterminated_one():
+    line = ifd_warning(f"{UWSM_DRV}^out")
+    other = "/nix/store/sb10ymhsxxxxxxxxxxxxxxxxxxxxxxxx-SKILL.md.drv"
+    trace = ci_gcroot.IfdTrace()
+    trace.feed(line[:20])
+    trace.feed(line[20:] + ifd_warning(f"{other}^out")[:-1])
+    assert trace.derived_paths() == [f"{UWSM_DRV}^out"]
+    trace.close()
+    assert trace.derived_paths() == [f"{UWSM_DRV}^out", f"{other}^out"]
+
+
+def test_ifd_trace_dedups_and_merges_outputs_per_derivation():
+    trace = ci_gcroot.IfdTrace()
+    for dp in (
+        f"{UWSM_DRV}^out",
+        f"{UWSM_DRV}^out",
+        "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-gcc.drv^lib,out",
+        f"{UWSM_DRV}^man,out",
+        "/nix/store/not-a-derived-path",
+    ):
+        trace.feed(ifd_warning(dp))
+    trace.close()
+    assert trace.derived_paths() == [
+        f"{UWSM_DRV}^out,man",
+        "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-gcc.drv^lib,out",
+    ]
+
+
+def test_run_traced_passes_stderr_through_and_collects_ifd(capfd):
+    script = (
+        "import sys;"
+        "sys.stderr.write('evaluating\\n');"
+        f"sys.stderr.write({ifd_warning(UWSM_DRV + '^out').decode()!r});"
+        "print('stdout line')"
+    )
+    result, ifd = ci_gcroot.run_traced([sys.executable, "-c", script], capture=True)
+    assert result.returncode == 0
+    assert result.stdout == "stdout line\n"
+    assert ifd == [f"{UWSM_DRV}^out"]
+    err = capfd.readouterr().err
+    assert err == "evaluating\n" + ifd_warning(UWSM_DRV + "^out").decode()
+
+
+def test_ifd_link_names():
+    skill_a = "/nix/store/sb10ymhsaaaaaaaaaaaaaaaaaaaaaaaa-SKILL.md.drv"
+    skill_b = "/nix/store/x7k2pqrsbbbbbbbbbbbbbbbbbbbbbbbb-SKILL.md.drv"
+    assert ci_gcroot.ifd_link_names(
+        [f"{UWSM_DRV}^out", f"{skill_a}^out", f"{skill_b}^out"]
+    ) == {
+        f"{UWSM_DRV}^out": "ifd-uwsm-0.27.2",
+        f"{skill_a}^out": "ifd-SKILL.md-sb10ymhs",
+        f"{skill_b}^out": "ifd-SKILL.md-x7k2pqrs",
+    }
+
+
 # --- master generations and pruning -----------------------------------------
 
 
@@ -185,12 +270,14 @@ def test_prune_with_zero_age_drops_every_mr_run(tmp_path):
 
 class FakeNix:
     """Records the commands and answers them from `replies` (by command
-    prefix)."""
+    prefix). Stands in for `run`, and with `traced` for `run_traced`, which
+    reports the DerivedPaths in `ifd` as imported during evaluation."""
 
-    def __init__(self, replies=None, returncode=0):
+    def __init__(self, replies=None, returncode=0, ifd=()):
         self.calls = []
         self.replies = replies or {}
         self.returncode = returncode
+        self.ifd = list(ifd)
 
     def __call__(self, cmd, *, capture=False):
         self.calls.append(cmd)
@@ -200,12 +287,39 @@ class FakeNix:
                 stdout = reply
         return subprocess.CompletedProcess(cmd, self.returncode, stdout, None)
 
+    def traced(self, cmd, *, capture=False):
+        return self(cmd, capture=capture), self.ifd
+
+
+def fake_nix(monkeypatch, **kwargs) -> FakeNix:
+    fake = FakeNix(**kwargs)
+    monkeypatch.setattr(ci_gcroot, "run", fake)
+    monkeypatch.setattr(ci_gcroot, "run_traced", fake.traced)
+    return fake
+
+
+TRACE = ci_gcroot.TRACE_IFD_OPTIONS
+UWSM_DRV = "/nix/store/hfmmmjwp77lin8a0ax4a30baim4xiagk-uwsm-0.27.2.drv"
+
+
+def ifd_root_call(derived_path: str, link: Path) -> list[str]:
+    return [
+        "nix",
+        "build",
+        derived_path,
+        "--out-link",
+        str(link),
+        "--max-jobs",
+        "0",
+        "--builders",
+        "",
+    ]
+
 
 def test_build_links_into_the_slot_and_replaces_older_master_runs(
     tmp_path, monkeypatch
 ):
-    fake = FakeNix()
-    monkeypatch.setattr(ci_gcroot, "run", fake)
+    fake = fake_nix(monkeypatch)
     j = job(tmp_path, "refs/heads/master", run_id=8)
     older = j.root / "master/nixos-config/package-nct/run-7"
     older.mkdir(parents=True)
@@ -214,13 +328,67 @@ def test_build_links_into_the_slot_and_replaces_older_master_runs(
 
     slot = j.root / "master/nixos-config/package-nct/run-8"
     assert fake.calls == [
-        ["nix", "build", ".#nct", "--out-link", str(slot / "result"), "-L"]
+        ["nix", *TRACE, "build", ".#nct", "--out-link", str(slot / "result"), "-L"]
     ]
     assert not older.exists()
 
 
+def test_build_roots_ifd_outputs_in_its_slot(tmp_path, monkeypatch):
+    fake = fake_nix(monkeypatch, ifd=[f"{UWSM_DRV}^out"])
+    j = job(tmp_path, "refs/pull/3/head")
+
+    assert ci_gcroot.cmd_build(j, ".#murmur", "murmur", []) == 0
+
+    slot = j.root / "mr/42/nixos-config/murmur"
+    assert fake.calls[1:] == [
+        ifd_root_call(f"{UWSM_DRV}^out", slot / "ifd-uwsm-0.27.2")
+    ]
+
+
+def test_failed_build_still_roots_ifd_outputs_and_keeps_the_older_run(
+    tmp_path, monkeypatch
+):
+    fake = fake_nix(monkeypatch, returncode=1, ifd=[f"{UWSM_DRV}^out"])
+    j = job(tmp_path, "refs/heads/master", run_id=8)
+    older = j.root / "master/nixos-config/murmur/run-7"
+    older.mkdir(parents=True)
+
+    assert ci_gcroot.cmd_build(j, ".#murmur", "murmur", []) == 1
+
+    slot = j.root / "master/nixos-config/murmur/run-8"
+    assert fake.calls[1:] == [
+        ifd_root_call(f"{UWSM_DRV}^out", slot / "ifd-uwsm-0.27.2")
+    ]
+    assert older.is_dir()
+
+
+def test_nix_runs_traced_and_roots_ifd_outputs_in_its_slot(tmp_path, monkeypatch):
+    fake = fake_nix(monkeypatch, ifd=[f"{UWSM_DRV}^out"])
+    j = job(tmp_path, "refs/heads/master", run_id=8)
+    older = j.root / "master/nixos-config/flake-check/run-7"
+    older.mkdir(parents=True)
+
+    assert ci_gcroot.cmd_nix(j, "flake-check", ["flake", "check"]) == 0
+
+    slot = j.root / "master/nixos-config/flake-check/run-8"
+    assert fake.calls == [
+        ["nix", *TRACE, "flake", "check"],
+        ifd_root_call(f"{UWSM_DRV}^out", slot / "ifd-uwsm-0.27.2"),
+    ]
+    assert not older.exists()
+
+
+def test_nix_passes_its_failure_on(tmp_path, monkeypatch):
+    fake_nix(monkeypatch, returncode=3)
+    j = job(tmp_path, "refs/heads/master", run_id=8)
+    older = j.root / "master/nixos-config/eval/run-7"
+    older.mkdir(parents=True)
+    assert ci_gcroot.cmd_nix(j, "eval", ["eval", ".#x"]) == 3
+    assert older.is_dir()
+
+
 def test_failed_build_keeps_the_older_master_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(ci_gcroot, "run", FakeNix(returncode=1))
+    fake_nix(monkeypatch, returncode=1)
     j = job(tmp_path, "refs/heads/master", run_id=8)
     older = j.root / "master/nixos-config/package-nct/run-7"
     older.mkdir(parents=True)
@@ -233,8 +401,7 @@ def test_inputs_roots_each_input_by_its_store_name(tmp_path, monkeypatch):
         "path": "/nix/store/self-source",
         "inputs": {"a": {"path": "/nix/store/aaa-source"}},
     }
-    fake = FakeNix({"nix flake archive": json.dumps(archive)})
-    monkeypatch.setattr(ci_gcroot, "run", fake)
+    fake = fake_nix(monkeypatch, replies={"nix --option": json.dumps(archive)})
     j = job(tmp_path, "refs/pull/3/head")
 
     assert ci_gcroot.cmd_inputs(j, ["--option", "x", "y"]) == 0
@@ -243,6 +410,7 @@ def test_inputs_roots_each_input_by_its_store_name(tmp_path, monkeypatch):
     assert fake.calls == [
         [
             "nix",
+            *TRACE,
             "flake",
             "archive",
             "--json",
@@ -283,5 +451,29 @@ def test_command_line(tmp_path, monkeypatch):
         ci_gcroot.main(["build", "-L", ".#a"], ENV)
     with pytest.raises(UsageError):
         ci_gcroot.main(["frobnicate"], ENV)
+    with pytest.raises(UsageError):
+        ci_gcroot.main(["prune", "--mr-max-age-hours", "soon"], ENV)
+
+
+def test_nix_command_line(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        ci_gcroot,
+        "cmd_nix",
+        lambda job, name, nix_args: calls.append((name, nix_args)) or 0,
+    )
+    ci_gcroot.main(["nix", "--name", "flake-check", "--", "flake", "check"], ENV)
+    ci_gcroot.main(["nix", "--", "eval", "--json", ".#x", "--", "y"], ENV)
+    assert calls == [
+        ("flake-check", ["flake", "check"]),
+        ("eval", ["eval", "--json", ".#x", "--", "y"]),
+    ]
+    for argv in (
+        ["nix", "flake", "check"],
+        ["nix", "--name", "x", "--"],
+        ["nix", "--bogus", "--", "flake", "check"],
+    ):
+        with pytest.raises(UsageError):
+            ci_gcroot.main(argv, ENV)
     with pytest.raises(UsageError):
         ci_gcroot.main(["prune", "--mr-max-age-hours", "soon"], ENV)
