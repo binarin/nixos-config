@@ -19,7 +19,15 @@ in
       nctRelease = nciOut.packages.release;
     in
     {
-      nci.projects."nct".path = selfLib.dir' "tools/nct";
+      nci.projects."nct" = {
+        path = selfLib.dir' "tools/nct";
+        # nci's default profiles, but the release build without its tests:
+        # they run in tests.nct-test.
+        profiles = {
+          dev = { };
+          release.runTests = false;
+        };
+      };
 
       nci.crates."nct" = {
         export = true;
