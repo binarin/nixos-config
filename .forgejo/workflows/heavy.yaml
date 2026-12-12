@@ -12,8 +12,8 @@ jobs:
       entries: ${{ steps.define.outputs.entries }}
     steps:
       - uses: actions/checkout@v4
-      # Later nix calls from PATH build against the MR heads in swl.toml (not
-      # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
+      # Later nix calls from PATH, env-aware-nix-* included, build against the
+      # MR heads in swl.toml; without swl.toml nix runs unchanged.
       # The first nix step: swl comes from the locked common without
       # evaluating this flake, which may need the MRs' common to evaluate.
       - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
@@ -34,8 +34,8 @@ jobs:
         entry: ${{ fromJSON(needs.define-matrix.outputs.entries) }}
     steps:
       - uses: actions/checkout@v4
-      # Later nix calls from PATH build against the MR heads in swl.toml (not
-      # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
+      # Later nix calls from PATH, env-aware-nix-* included, build against the
+      # MR heads in swl.toml; without swl.toml nix runs unchanged.
       # The first nix step: swl comes from the locked common without
       # evaluating this flake, which may need the MRs' common to evaluate.
       - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env

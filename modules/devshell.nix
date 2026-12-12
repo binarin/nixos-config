@@ -52,16 +52,23 @@
 
       envKeepFlags = pkgs.lib.concatMapStringsSep " " (v: "-k ${v}") envVarsToKeep;
 
+      # The nix on PATH, so that a wrapper put there (the `swl ci env` one,
+      # which adds swl.toml's --override-input) applies; this flake's nix
+      # when there is none.
+      nixOnPath = "nix=$(type -P nix) || nix=${pkgs.nix}/bin/nix";
+
       env-aware-nix-run = pkgs.writeShellScriptBin "env-aware-nix-run" ''
         # Wrapper for 'nix run --ignore-env' that preserves essential environment variables
         # Used in CI to get reproducible builds while keeping vars nix needs (HOME, XDG_*, etc.)
-        exec ${pkgs.nix}/bin/nix run --ignore-env ${envKeepFlags} "$@"
+        ${nixOnPath}
+        exec "$nix" run --ignore-env ${envKeepFlags} "$@"
       '';
 
       env-aware-nix-develop = pkgs.writeShellScriptBin "env-aware-nix-develop" ''
         # Wrapper for 'nix develop --ignore-environment' that preserves essential environment variables
         # Used in CI to get reproducible builds while keeping vars nix needs (HOME, XDG_*, etc.)
-        exec ${pkgs.nix}/bin/nix develop --ignore-environment ${envKeepFlags} "$@"
+        ${nixOnPath}
+        exec "$nix" develop --ignore-environment ${envKeepFlags} "$@"
       '';
 
       ncfRuntimeDeps = with pkgs; [
