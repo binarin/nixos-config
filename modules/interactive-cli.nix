@@ -8,6 +8,6 @@
     {
       key = "nixos-config.modules.home.interactive-cli-local";
       imports = [ self.homeModules.binarin-ssh ];
-      swanLake.interactiveCli.deployRsPackage = pkgs.deploy-rs.deploy-rs;
+      swanLake.interactiveCli.deployRsPackage = (self.lib.deployRsFor pkgs).deploy-rs;
     };
 }

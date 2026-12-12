@@ -8,7 +8,7 @@ let
   self = inputs.self;
   system = "x86_64-linux";
 
-  deployPkgs = self.lib.pkgsFor system;
+  deployRs = self.lib.deployRsFor (self.lib.pkgsFor system);
 
 in
 {
@@ -17,8 +17,8 @@ in
       type = with lib.types; lazyAttrsOf raw;
     };
     config = {
-      lib.deploy-nixos = deployPkgs.deploy-rs.lib.activate.nixos;
-      lib.deploy-home-manager = deployPkgs.deploy-rs.lib.activate.home-manager;
+      lib.deploy-nixos = deployRs.lib.activate.nixos;
+      lib.deploy-home-manager = deployRs.lib.activate.home-manager;
 
       # This is highly advised, and will prevent many possible mistakes
       perSystem =

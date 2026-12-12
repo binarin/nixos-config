@@ -958,7 +958,7 @@ in
             RUN_MODE = "once";
             FIX_TRASH_AFTER_STACKING = "true";
           };
-          path = [ pkgs.immich-stack ];
+          path = [ self.packages.${pkgs.stdenv.hostPlatform.system}.immich-stack ];
           script = ''
             export API_KEY="$(cat "$CREDENTIALS_DIRECTORY/api-key")"
             immich-stack

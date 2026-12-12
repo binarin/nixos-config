@@ -81,7 +81,7 @@
         ssh-to-age
         yamlfmt
         apg
-        deploy-rs.deploy-rs # For ncf deploy commands
+        (self.lib.deployRsFor pkgs).deploy-rs # For ncf deploy commands
         libarchive # bsdtar for efficient tarball manipulation
         zstd # Fast compression for LXC tarballs
         pv # Progress monitoring for data pipelines

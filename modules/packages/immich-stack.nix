@@ -50,8 +50,4 @@ in
     {
       packages.immich-stack = pkgs.callPackage packageFn { };
     };
-
-  flake.overlays.immich-stack = final: prev: {
-    immich-stack = final.callPackage packageFn { };
-  };
 }

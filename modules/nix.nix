@@ -7,59 +7,27 @@
 }:
 let
   flakeConfig = config;
-
-  # Repo-specific overlays, applied on top of the nixpkgs evaluation shared via
-  # common (its modules/nixpkgs.nix owns the nixpkgs config, the Emacs and
-  # zwanenzang overlays, and llm-agents on nixpkgs-unstable). Reusing that
-  # evaluation instead of importing nixpkgs again keeps one instance per system.
-  nixosOverlays = [
-    inputs.deploy-rs.overlays.default
-
-    inputs.emacs-overlay.overlays.default
-
-    inputs.common.overlays.ksso
-    inputs.common.overlays.klaude
-
-    inputs.common.overlays.shitty-shit-launcher
-    inputs.common.overlays.slack
-    self.overlays.my-emacs
-    inputs.common.overlays.my-google-chrome
-    inputs.common.overlays.wprintidle-c
-
-    inputs.common.overlays.foot-no-strip-file-url
-
-    self.overlays.immich-stack
-    self.overlays.imageio-pillow
-
-    inputs.common.overlays.niri
-  ];
-
 in
 {
   config = {
     flake.configured-pkgs = inputs.common.configured-pkgs;
 
-    # Package sets: common evaluates nixpkgs, this repo only appends its
-    # overlays and the `bleeding` aliases. Per system because flake outputs are
-    # generated for x86_64-linux and aarch64-linux.
-    flake.lib.pkgsFor =
-      system:
-      let
-        common = inputs.common.configured-pkgs.${system};
-        unstable = common.nixpkgs-unstable.appendOverlays nixosOverlays;
-      in
-      common.nixpkgs.appendOverlays (
-        nixosOverlays
-        ++ [
-          (_final: _prev: {
-            bleeding = unstable;
-            trezor-agent = unstable.trezor-agent;
-            bleeding-cuda = common.nixpkgs-unstable-cuda.appendOverlays nixosOverlays;
-          })
-        ]
-      );
+    # The package sets are common's shared NixOS set (its modules/nixpkgs.nix
+    # owns the nixpkgs config and the overlays), per system because flake
+    # outputs are generated for x86_64-linux and aarch64-linux. Machines take
+    # it read-only, so evaluating several of them shares one nixpkgs.
+    flake.lib.pkgsFor = system: inputs.common.configured-pkgs.${system}.nixos;
 
     flake.lib.nixpkgs = self.lib.pkgsFor "x86_64-linux";
+
+    # deploy-rs from this flake's input, built in `pkgs` without an overlay
+    # (which would replace nixpkgs' deploy-rs package in the shared set):
+    # `deploy-rs` is the binary, `lib` the activation and the checks.
+    flake.lib.deployRsFor =
+      pkgs:
+      lib.fix (
+        deployRs: (inputs.deploy-rs.overlays.default (pkgs // { deploy-rs = deployRs; }) pkgs).deploy-rs
+      );
 
     perSystem =
       { system, ... }:
