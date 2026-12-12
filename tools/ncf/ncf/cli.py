@@ -592,10 +592,12 @@ def eval_query_cmd(
 
 @ci_app.command("matrix")
 def ci_matrix_cmd():
-    """Output JSON array of configurations for CI dynamic matrix.
+    """Output JSON array of the CI matrix's entries.
 
-    Reads ci.doBuild from each nixosConfiguration and outputs
-    a JSON array of configuration names that should be built.
+    The names of the flake's ciMatrix.x86_64-linux (common's lib.ciMatrix):
+    deploy-<profile>-<node>, nixos-config-<name> (honouring ci.doBuild),
+    home-config-<name>, package-<name>, devshell-<name>,
+    system-config-<name> and test-<name>.
     """
     ci.run_matrix()
 
@@ -616,16 +618,12 @@ def ci_fake_unlock_cmd():
 @ci_app.command("build-path")
 def ci_build_path_cmd(
     entry: str = typer.Argument(
-        help="Matrix entry (e.g., d:media, c:iso, p:ncf, s:default)"
+        help="Matrix entry (e.g., deploy-system-media, nixos-config-iso, package-ncf)"
     ),
 ):
-    """Output the nix build path for a matrix entry.
+    """Output the nix build path for a matrix entry: .#ciMatrix.x86_64-linux.<entry>.
 
-    Handles prefixed entries from 'ncf ci matrix':
-    - d:<name> -> deploy-rs path
-    - c:<name> -> nixosConfiguration toplevel
-    - p:<name> -> package for x86_64-linux
-    - s:<name> -> devShell for x86_64-linux
+    A former prefixed entry (d:system:media, c:iso, ...) is expanded first.
     """
     ci.run_build_path(entry)
 
@@ -633,16 +631,16 @@ def ci_build_path_cmd(
 @ci_app.command("expand-matrix-entry")
 def ci_expand_matrix_entry_cmd(
     entry: str = typer.Argument(
-        help="Matrix entry (e.g., d:media, c:iso, p:ncf, s:default)"
+        help="Matrix entry (e.g., deploy-system-media, or the former d:system:media)"
     ),
 ):
-    """Expand a matrix entry prefix to a human-readable name.
+    """Output the matrix name of an entry.
 
-    Expands prefixed entries to descriptive names:
-    - d:<name> -> deployable-<name>
-    - c:<name> -> nixos-config-<name>
-    - p:<name> -> package-<name>
-    - s:<name> -> devshell-<name>
+    An entry of 'ncf ci matrix' is its own name; a former prefixed entry is
+    expanded: d:<profile>:<node> -> deploy-<profile>-<node>,
+    c:<name> -> nixos-config-<name>, h:<name> -> home-config-<name>,
+    p:<name> -> package-<name>, s:<name> -> devshell-<name>,
+    m:<name> -> system-config-<name>.
     """
     ci.run_expand_matrix_entry(entry)
 

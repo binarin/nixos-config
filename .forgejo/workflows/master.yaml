@@ -6,23 +6,22 @@ on:
     branches:
       - master
 jobs:
-  flake-check:
-    name: nix flake check
-    runs-on: native
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.forgejo/actions/git-crypt-unlock
-        with:
-          git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
-      - run: nix flake check
+  # `nix flake check` builds only formatting and evaluation; the CI matrix
+  # (`ncf ci matrix`, common's lib.ciMatrix) is built below, one job per
+  # entry. The heavy tests run in heavy.yaml.
   define-matrix:
+    name: nix flake check
     runs-on: native
     outputs:
       configurations: ${{ steps.define.outputs.configurations }}
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.forgejo/actions/git-crypt-unlock
+        with:
+          git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
+      - run: nix flake check
       - id: define
         run: |
           echo "$ACTIONS_ID_TOKEN_REQUEST_URL"

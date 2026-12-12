@@ -6,20 +6,11 @@ on:
       - reopened
 
 jobs:
-  flake-check:
-    name: nix flake check
-    runs-on: native
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      # Later nix calls from PATH build against the MR heads in swl.toml (not
-      # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
-      - run: nix run .#swl -- ci env
-      - uses: ./.forgejo/actions/fake-unlock
-      - run: nix flake check
-
+  # `nix flake check` builds only formatting and evaluation; the CI matrix
+  # (`ncf ci matrix`, common's lib.ciMatrix) is built below, one job per
+  # entry. The heavy tests run in heavy.yaml.
   define-matrix:
+    name: nix flake check
     runs-on: native
     outputs:
       configurations: ${{ steps.define.outputs.configurations }}
@@ -33,6 +24,7 @@ jobs:
       - uses: ./.forgejo/actions/fake-unlock
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
+      - run: nix flake check
       - id: define
         run: |
           echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"

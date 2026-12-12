@@ -28,7 +28,7 @@ in
         meta.mainProgram = "ci-gcroot";
       };
 
-      checks.ci-gcroot =
+      tests.ci-gcroot =
         pkgs.runCommand "ci-gcroot-tests"
           {
             nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pytest ])) ];

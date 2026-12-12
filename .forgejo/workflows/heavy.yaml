@@ -1,0 +1,42 @@
+# The heavy tests (common's ci-matrix module, legacyPackages.<system>.heavy):
+# never in merge request pipelines; nightly on master, and on dispatch for
+# any ref: `fj actions dispatch heavy.yaml <ref>`.
+on:
+  schedule:
+    - cron: 17 3 * * *
+  workflow_dispatch: {}
+jobs:
+  define-matrix:
+    runs-on: native
+    outputs:
+      entries: ${{ steps.define.outputs.entries }}
+    steps:
+      - uses: actions/checkout@v4
+      # Later nix calls from PATH build against the MR heads in swl.toml (not
+      # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
+      - run: nix run .#swl -- ci env
+      - uses: ./.forgejo/actions/fake-unlock
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
+      - id: define
+        run: |
+          echo "entries=$(nix eval --json .#ciMatrixHeavy.x86_64-linux --apply builtins.attrNames)" >> "$FORGEJO_OUTPUT"
+          cat "$FORGEJO_OUTPUT"
+  nix-build:
+    name: build ${{ matrix.entry }}
+    runs-on: native
+    needs: define-matrix
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON(needs.define-matrix.outputs.entries) }}
+    steps:
+      - uses: actions/checkout@v4
+      # Later nix calls from PATH build against the MR heads in swl.toml (not
+      # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
+      - run: nix run .#swl -- ci env
+      - uses: ./.forgejo/actions/fake-unlock
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      - run: nix run .#ci-gcroot -- inputs
+      # The out-link is a GC root on this builder, slot named after the entry.
+      - run: nix run .#ci-gcroot -- build .#ciMatrixHeavy.x86_64-linux.${{ matrix.entry }} --name ${{ matrix.entry }} --print-build-logs

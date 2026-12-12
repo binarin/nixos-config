@@ -58,11 +58,11 @@ in
             --prefix PATH : ${lib.makeBinPath [ pkgs.libguestfs-with-appliance ]}
         '';
 
-      # Expose nci's native clippy / check outputs as flake checks, built with
+      # Expose nci's native clippy / check outputs as tests, built with
       # the same toolchain nci uses for the package (avoids the rustc/clippy
       # version skew you'd hit by adding pkgs.clippy to the dev shell).
-      checks.nct-clippy = nciOut.clippy;
-      checks.nct-test = nciOut.check;
+      tests.nct-clippy = nciOut.clippy;
+      tests.nct-test = nciOut.check;
 
       devShells.nct = nciOut.devShell.overrideAttrs (old: {
         # nci's dev shell already adds the full Rust toolchain from its

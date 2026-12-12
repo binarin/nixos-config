@@ -133,7 +133,7 @@ in
       # evaluates, its instance is tagged tag:deploy-starter, and
       # `temporal` has the proxy and the deploy namespace in its
       # environment.
-      checks.deploy-starter =
+      tests.deploy-starter =
         assert lib.assertMsg (failures == [ ]) "deploy-starter: ${lib.concatStringsSep "; " failures}";
         # The whole system evaluates with the instance on.
         assert builtins.isString devBox.system.build.toplevel.drvPath;

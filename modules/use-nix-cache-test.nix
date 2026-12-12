@@ -3,8 +3,8 @@
   # VM test of use-nix-cache's local proxy: the ts.net fallback, the probe endpoints
   # and the probe's textfile metric. `primary` stands in for garage, `tsnet` for the
   # ts.net name; dnsmasq on 100.100.100.100 stands in for tailscaled's MagicDNS.
-  # Not a flake check (CI runners lack kvm); run it with
-  # `nix build -L .#legacyPackages.x86_64-linux.tests.use-nix-cache`.
+  # A heavy test (common's ci-matrix module), built nightly; run it with
+  # `nix build -L .#legacyPackages.x86_64-linux.heavy.use-nix-cache`.
   perSystem =
     { pkgs, lib, ... }:
     let
@@ -25,7 +25,7 @@
       };
     in
     {
-      legacyPackages.tests = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+      heavy = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
         use-nix-cache = pkgs.testers.runNixOSTest {
           name = "use-nix-cache";
 
