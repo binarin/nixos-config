@@ -24,14 +24,10 @@ runs:
         # Run the build, its out-link a GC root on this builder (tools/ci-gcroot)
         STORE_PATH=$(nix run .#ci-gcroot -- build "$BUILD_PATH" --name "$GCROOT_NAME" --print-out-paths)
 
-        # For nixos configurations and deploy-rs profiles, check that the flake source doesn't leak into the closure
-        if [[ "$GCROOT_NAME" == nixos-config-* ]] || [[ "$GCROOT_NAME" == deploy-* ]]; then
-          # For deploy-rs entries, resolve the activatable wrapper to the real system path
-          if [[ "$GCROOT_NAME" == deploy-* ]] && [[ -L "$STORE_PATH/activate" ]]; then
-            STORE_PATH=$(dirname "$(readlink "$STORE_PATH/activate")")
-          fi
-          nix run .#env-aware-nix-run -- .#check-no-flake-source-leak -- "$STORE_PATH"
-        fi
+        # A system's closure must not hold the flake's own source (common's
+        # check-no-flake-source-leak resolves a deploy-rs profile to its
+        # system and skips entries that are no system)
+        nix run .#env-aware-nix-run -- .#check-no-flake-source-leak -- --entry "$GCROOT_NAME" $STORE_PATH
 
         # If paths-file requested, extract build closure (includes build-time deps)
         if [[ -n "$PATHS_FILE" ]]; then
