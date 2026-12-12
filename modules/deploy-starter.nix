@@ -129,6 +129,8 @@ in
         ++ lib.optional (temporal == null) "no temporal CLI";
     in
     {
+      ciMatrixSystems = [ "test-deploy-starter" ];
+
       # The dev box as a deploy starter, with a stand-in key: its system
       # evaluates, its instance is tagged tag:deploy-starter, and
       # `temporal` has the proxy and the deploy namespace in its

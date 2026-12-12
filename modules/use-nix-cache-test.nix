@@ -25,6 +25,9 @@
       };
     in
     {
+      ciMatrixSystems = lib.optionals (pkgs.stdenv.hostPlatform.system == "x86_64-linux") [
+        "heavy-use-nix-cache"
+      ];
       heavy = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
         use-nix-cache = pkgs.testers.runNixOSTest {
           name = "use-nix-cache";
