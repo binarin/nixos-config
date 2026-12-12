@@ -16,11 +16,13 @@ jobs:
       configurations: ${{ steps.define.outputs.configurations }}
     steps:
       - uses: actions/checkout@v4
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      # Before the unlock: after it, the archive of the unlocked checkout
+      # failed with a narHash mismatch of the checkout itself.
+      - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
       # Evaluates every matrix entry; ci-gcroot roots what imports from
       # derivation realise, in slot flake-check.
       - run: nix run .#ci-gcroot -- nix --name flake-check -- flake check
