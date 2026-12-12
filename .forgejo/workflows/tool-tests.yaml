@@ -18,7 +18,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
-      - run: nix run .#swl -- ci env
+      # The first nix step: swl comes from the locked common without
+      # evaluating this flake, which may need the MRs' common to evaluate.
+      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       - name: run ncf tests
@@ -33,7 +35,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
-      - run: nix run .#swl -- ci env
+      # The first nix step: swl comes from the locked common without
+      # evaluating this flake, which may need the MRs' common to evaluate.
+      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       - name: run monitoring tests
@@ -48,7 +52,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
-      - run: nix run .#swl -- ci env
+      # The first nix step: swl comes from the locked common without
+      # evaluating this flake, which may need the MRs' common to evaluate.
+      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       # clippy (nci's native check) is the CI matrix entry test-nct-clippy.
@@ -69,7 +75,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       # Later nix calls from PATH build against the MR heads in swl.toml (not
       # env-aware-nix-*'s own nix); without swl.toml nix runs unchanged.
-      - run: nix run .#swl -- ci env
+      # The first nix step: swl comes from the locked common without
+      # evaluating this flake, which may need the MRs' common to evaluate.
+      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       - name: cargo test (ignored heavy_* integration tests)

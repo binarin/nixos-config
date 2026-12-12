@@ -16,6 +16,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           # swl check needs the merge base with the MR's base branch.
           fetch-depth: 0
+      # The gate, run by the locked common's swl (taken without evaluating
+      # this flake), before swl ci env puts its nix wrapper on PATH.
+      - run: nix run --no-write-lock-file --inputs-from . common#swl -- check
+      # Puts a nix wrapper on PATH for the later steps that builds against the
+      # heads of the MRs in swl.toml; without swl.toml nix runs unchanged.
+      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
-      - run: nix run .#swl -- check

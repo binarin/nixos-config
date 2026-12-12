@@ -1,7 +1,7 @@
 { self, inputs, ... }:
 {
-  # apps.swl from the locked common: `nix run .#swl -- check` and
-  # `nix run .#swl -- ci env` in CI.
+  # apps.swl from the locked common. CI runs the same swl without evaluating
+  # this flake: `nix run --no-write-lock-file --inputs-from . common#swl`.
   imports = [ inputs.common.flakeModules.swl ];
 
   perSystem =
