@@ -1,7 +1,12 @@
+import http.server
 import json
 import os
+import random
+import socket
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -188,7 +193,7 @@ def test_run_traced_passes_stderr_through_and_collects_ifd(capfd):
     result, ifd = ci_gcroot.run_traced([sys.executable, "-c", script], capture=True)
     assert result.returncode == 0
     assert result.stdout == "stdout line\n"
-    assert ifd == [f"{UWSM_DRV}^out"]
+    assert ifd.derived_paths == [f"{UWSM_DRV}^out"]
     err = capfd.readouterr().err
     assert err == "evaluating\n" + ifd_warning(UWSM_DRV + "^out").decode()
 
@@ -273,11 +278,12 @@ class FakeNix:
     prefix). Stands in for `run`, and with `traced` for `run_traced`, which
     reports the DerivedPaths in `ifd` as imported during evaluation."""
 
-    def __init__(self, replies=None, returncode=0, ifd=()):
+    def __init__(self, replies=None, returncode=0, ifd=(), ifd_not_valid=0):
         self.calls = []
         self.replies = replies or {}
         self.returncode = returncode
         self.ifd = list(ifd)
+        self.ifd_not_valid = ifd_not_valid
 
     def __call__(self, cmd, *, capture=False):
         self.calls.append(cmd)
@@ -288,7 +294,9 @@ class FakeNix:
         return subprocess.CompletedProcess(cmd, self.returncode, stdout, None)
 
     def traced(self, cmd, *, capture=False):
-        return self(cmd, capture=capture), self.ifd
+        return self(cmd, capture=capture), ci_gcroot.IfdReport(
+            self.ifd, self.ifd_not_valid
+        )
 
 
 def fake_nix(monkeypatch, **kwargs) -> FakeNix:
@@ -298,7 +306,9 @@ def fake_nix(monkeypatch, **kwargs) -> FakeNix:
     return fake
 
 
-TRACE = ci_gcroot.TRACE_IFD_OPTIONS
+TRACE = ci_gcroot.nix_options("off")
+# No metrics URL: these tests push nothing.
+OFF = ci_gcroot.Experiment(arm="off", metrics_url="", host="builder")
 UWSM_DRV = "/nix/store/hfmmmjwp77lin8a0ax4a30baim4xiagk-uwsm-0.27.2.drv"
 
 
@@ -324,7 +334,7 @@ def test_build_links_into_the_slot_and_replaces_older_master_runs(
     older = j.root / "master/nixos-config/package-nct/run-7"
     older.mkdir(parents=True)
 
-    assert ci_gcroot.cmd_build(j, ".#nct", "package-nct", ["-L"]) == 0
+    assert ci_gcroot.cmd_build(j, OFF, ".#nct", "package-nct", ["-L"]) == 0
 
     slot = j.root / "master/nixos-config/package-nct/run-8"
     assert fake.calls == [
@@ -337,7 +347,7 @@ def test_build_roots_ifd_outputs_in_its_slot(tmp_path, monkeypatch):
     fake = fake_nix(monkeypatch, ifd=[f"{UWSM_DRV}^out"])
     j = job(tmp_path, "refs/pull/3/head")
 
-    assert ci_gcroot.cmd_build(j, ".#murmur", "murmur", []) == 0
+    assert ci_gcroot.cmd_build(j, OFF, ".#murmur", "murmur", []) == 0
 
     slot = j.root / "mr/42/nixos-config/murmur"
     assert fake.calls[1:] == [
@@ -353,7 +363,7 @@ def test_failed_build_still_roots_ifd_outputs_and_keeps_the_older_run(
     older = j.root / "master/nixos-config/murmur/run-7"
     older.mkdir(parents=True)
 
-    assert ci_gcroot.cmd_build(j, ".#murmur", "murmur", []) == 1
+    assert ci_gcroot.cmd_build(j, OFF, ".#murmur", "murmur", []) == 1
 
     slot = j.root / "master/nixos-config/murmur/run-8"
     assert fake.calls[1:] == [
@@ -368,7 +378,7 @@ def test_nix_runs_traced_and_roots_ifd_outputs_in_its_slot(tmp_path, monkeypatch
     older = j.root / "master/nixos-config/flake-check/run-7"
     older.mkdir(parents=True)
 
-    assert ci_gcroot.cmd_nix(j, "flake-check", ["flake", "check"]) == 0
+    assert ci_gcroot.cmd_nix(j, OFF, "flake-check", ["flake", "check"]) == 0
 
     slot = j.root / "master/nixos-config/flake-check/run-8"
     assert fake.calls == [
@@ -383,7 +393,7 @@ def test_nix_passes_its_failure_on(tmp_path, monkeypatch):
     j = job(tmp_path, "refs/heads/master", run_id=8)
     older = j.root / "master/nixos-config/eval/run-7"
     older.mkdir(parents=True)
-    assert ci_gcroot.cmd_nix(j, "eval", ["eval", ".#x"]) == 3
+    assert ci_gcroot.cmd_nix(j, OFF, "eval", ["eval", ".#x"]) == 3
     assert older.is_dir()
 
 
@@ -392,7 +402,7 @@ def test_failed_build_keeps_the_older_master_run(tmp_path, monkeypatch):
     j = job(tmp_path, "refs/heads/master", run_id=8)
     older = j.root / "master/nixos-config/package-nct/run-7"
     older.mkdir(parents=True)
-    assert ci_gcroot.cmd_build(j, ".#nct", "package-nct", []) == 1
+    assert ci_gcroot.cmd_build(j, OFF, ".#nct", "package-nct", []) == 1
     assert older.is_dir()
 
 
@@ -404,7 +414,7 @@ def test_inputs_roots_each_input_by_its_store_name(tmp_path, monkeypatch):
     fake = fake_nix(monkeypatch, replies={"nix --option": json.dumps(archive)})
     j = job(tmp_path, "refs/pull/3/head")
 
-    assert ci_gcroot.cmd_inputs(j, ["--option", "x", "y"]) == 0
+    assert ci_gcroot.cmd_inputs(j, OFF, ["--option", "x", "y"]) == 0
 
     slot = j.root / "mr/42/nixos-config/flake-inputs"
     assert fake.calls == [
@@ -434,7 +444,7 @@ def test_command_line(tmp_path, monkeypatch):
     monkeypatch.setattr(
         ci_gcroot,
         "cmd_build",
-        lambda job, installable, name, nix_args: calls.append(
+        lambda job, experiment, installable, name, nix_args: calls.append(
             (installable, name, nix_args)
         )
         or 0,
@@ -460,7 +470,7 @@ def test_nix_command_line(monkeypatch):
     monkeypatch.setattr(
         ci_gcroot,
         "cmd_nix",
-        lambda job, name, nix_args: calls.append((name, nix_args)) or 0,
+        lambda job, experiment, name, nix_args: calls.append((name, nix_args)) or 0,
     )
     ci_gcroot.main(["nix", "--name", "flake-check", "--", "flake", "check"], ENV)
     ci_gcroot.main(["nix", "--", "eval", "--json", ".#x", "--", "y"], ENV)
@@ -477,3 +487,302 @@ def test_nix_command_line(monkeypatch):
             ci_gcroot.main(argv, ENV)
     with pytest.raises(UsageError):
         ci_gcroot.main(["prune", "--mr-max-age-hours", "soon"], ENV)
+
+
+# --- the eval-cache experiment ----------------------------------------------
+
+
+def test_eval_cache_arm_is_a_fair_coin():
+    rng = random.Random(7)
+    arms = [ci_gcroot.eval_cache_arm({}, rng) for _ in range(2000)]
+    assert set(arms) == {"on", "off"}
+    assert 900 < arms.count("on") < 1100
+
+
+def test_eval_cache_arm_override():
+    rng = random.Random(7)
+    for arm in ("on", "off"):
+        env = {"CI_GCROOT_EVAL_CACHE": arm}
+        assert {ci_gcroot.eval_cache_arm(env, rng) for _ in range(50)} == {arm}
+    assert ci_gcroot.eval_cache_arm({"CI_GCROOT_EVAL_CACHE": ""}, rng) in ("on", "off")
+    with pytest.raises(UsageError, match="CI_GCROOT_EVAL_CACHE"):
+        ci_gcroot.eval_cache_arm({"CI_GCROOT_EVAL_CACHE": "false"}, rng)
+
+
+def test_nix_options_trace_in_both_arms():
+    trace = ["--option", "trace-import-from-derivation", "true"]
+    assert ci_gcroot.nix_options("off") == [*trace, "--option", "eval-cache", "false"]
+    assert ci_gcroot.nix_options("on") == [*trace, "--option", "eval-cache", "true"]
+
+
+def test_experiment_from_env():
+    env = {
+        **ENV,
+        "CI_GCROOT_EVAL_CACHE": "on",
+        "CI_GCROOT_METRICS_URL": "http://vm:8428/api/v1/import/prometheus",
+    }
+    e = ci_gcroot.Experiment.from_env(env, random.Random(0))
+    assert e.arm == "on"
+    assert e.metrics_url == "http://vm:8428/api/v1/import/prometheus"
+    assert e.host == socket.gethostname()
+    assert ci_gcroot.Experiment.from_env(ENV, random.Random(0)).metrics_url == ""
+
+
+def test_main_refuses_a_bad_eval_cache_override():
+    with pytest.raises(UsageError, match="CI_GCROOT_EVAL_CACHE"):
+        ci_gcroot.main(["build", ".#a"], {**ENV, "CI_GCROOT_EVAL_CACHE": "yes"})
+
+
+SAMPLE = ci_gcroot.CallSample(
+    arm="on",
+    repo="nixos-config",
+    ref_class="mr",
+    subcommand="build",
+    slot="system-media",
+    host="nix-builder-raum",
+    seconds=12.34567,
+    ifd_reported=3,
+    ifd_not_valid=1,
+    exit_code=0,
+    timestamp=1797000000.123456,
+)
+
+
+def test_metric_lines():
+    labels = (
+        'arm="on",repo="nixos-config",ref_class="mr",subcommand="build",'
+        'slot="system-media",host="nix-builder-raum"'
+    )
+    assert ci_gcroot.metric_lines(SAMPLE) == (
+        f"ci_gcroot_call_seconds{{{labels}}} 12.346 1797000000123\n"
+        f"ci_gcroot_ifd_reported{{{labels}}} 3 1797000000123\n"
+        f"ci_gcroot_ifd_not_valid{{{labels}}} 1 1797000000123\n"
+        f"ci_gcroot_call_exit_code{{{labels}}} 0 1797000000123\n"
+    )
+
+
+def test_metric_label_values_are_escaped():
+    assert ci_gcroot.label_value('a"b\\c\nd') == 'a\\"b\\\\c\\nd'
+
+
+class FakeVictoriaMetrics(http.server.BaseHTTPRequestHandler):
+    status = 204
+    received: list[tuple[str, bytes]] = []
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        type(self).received.append((self.path, body))
+        self.send_response(self.status)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def fake_vm():
+    def serve(status):
+        handler = type("Handler", (FakeVictoriaMetrics,), {"status": status})
+        handler.received = []
+        server = http.server.HTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        url = f"http://127.0.0.1:{server.server_port}/api/v1/import/prometheus"
+        return url, handler.received
+
+    servers = []
+    yield serve
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def test_push_metrics_posts_the_lines(fake_vm):
+    url, received = fake_vm(204)
+    body = ci_gcroot.metric_lines(SAMPLE)
+    assert ci_gcroot.push_metrics(url, body)
+    assert received == [("/api/v1/import/prometheus", body.encode())]
+
+
+def test_push_failure_is_only_a_warning(fake_vm, capsys):
+    url, received = fake_vm(500)
+    assert not ci_gcroot.push_metrics(url, "x 1\n")
+    assert len(received) == 1
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        closed = s.getsockname()[1]
+    assert not ci_gcroot.push_metrics(f"http://127.0.0.1:{closed}/", "x 1\n")
+    assert not ci_gcroot.push_metrics("not a url", "x 1\n")
+    err = capsys.readouterr().err
+    assert err.count("ci-gcroot: warning: could not push metrics to") == 3
+
+
+def test_push_to_an_endpoint_that_never_answers_gives_up_at_the_timeout(capsys):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}/"
+        started = time.monotonic()
+        assert not ci_gcroot.push_metrics(url, "x 1\n", timeout=0.5)
+        assert time.monotonic() - started < 3
+    assert "could not push metrics" in capsys.readouterr().err
+
+
+def test_wrapped_call_pushes_one_sample_per_metric(tmp_path, monkeypatch):
+    fake_nix(monkeypatch, returncode=1, ifd=[f"{UWSM_DRV}^out"], ifd_not_valid=1)
+    pushed = []
+    monkeypatch.setattr(
+        ci_gcroot, "push_metrics", lambda url, body: pushed.append((url, body))
+    )
+    experiment = ci_gcroot.Experiment(arm="on", metrics_url="http://vm/", host="b1")
+    j = job(tmp_path, "refs/heads/master")
+
+    assert ci_gcroot.cmd_build(j, experiment, ".#murmur", "system-murmur", []) == 1
+
+    [(url, body)] = pushed
+    assert url == "http://vm/"
+    lines = body.splitlines()
+    labels = (
+        'arm="on",repo="nixos-config",ref_class="master",subcommand="build",'
+        'slot="system-murmur",host="b1"'
+    )
+    assert [line.split(" ")[0] for line in lines] == [
+        f"ci_gcroot_call_seconds{{{labels}}}",
+        f"ci_gcroot_ifd_reported{{{labels}}}",
+        f"ci_gcroot_ifd_not_valid{{{labels}}}",
+        f"ci_gcroot_call_exit_code{{{labels}}}",
+    ]
+    assert [line.split(" ")[1] for line in lines[1:]] == ["1", "1", "1"]
+
+
+def test_wrapped_call_runs_in_its_arm(tmp_path, monkeypatch):
+    fake = fake_nix(monkeypatch)
+    experiment = ci_gcroot.Experiment(arm="on", metrics_url="", host="b1")
+    j = job(tmp_path, "refs/pull/3/head")
+    assert ci_gcroot.cmd_nix(j, experiment, "flake-check", ["flake", "check"]) == 0
+    assert fake.calls == [["nix", *ci_gcroot.nix_options("on"), "flake", "check"]]
+
+
+def test_failing_push_does_not_fail_the_job(tmp_path, monkeypatch, fake_vm, capfd):
+    fake_nix(monkeypatch)
+    url, _ = fake_vm(500)
+    experiment = ci_gcroot.Experiment(arm="off", metrics_url=url, host="b1")
+    j = job(tmp_path, "refs/pull/3/head")
+    assert ci_gcroot.cmd_nix(j, experiment, "flake-check", ["flake", "check"]) == 0
+
+    def broken(sample):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(ci_gcroot, "metric_lines", broken)
+    assert ci_gcroot.cmd_nix(j, experiment, "flake-check", ["flake", "check"]) == 0
+    err = capfd.readouterr().err
+    assert "warning: could not push metrics" in err
+    assert "warning: could not record the call: boom" in err
+
+
+# --- validity of IFD outputs --------------------------------------------------
+
+
+GCC_DRV_TEXT = (
+    'Derive([("lib","/nix/store/aaaa-gcc-lib","",""),'
+    '("out","/nix/store/bbbb-gcc","","")],'
+    '[("/nix/store/cccc-bash.drv",["out"])],[],"x86_64-linux","/bin/sh",[],[])'
+)
+
+
+def test_drv_output_paths():
+    paths = ci_gcroot.drv_output_paths
+    assert paths(GCC_DRV_TEXT, ["out"]) == ["/nix/store/bbbb-gcc"]
+    assert paths(GCC_DRV_TEXT, ["lib", "out"]) == [
+        "/nix/store/aaaa-gcc-lib",
+        "/nix/store/bbbb-gcc",
+    ]
+    assert paths(GCC_DRV_TEXT, ["*"]) == [
+        "/nix/store/aaaa-gcc-lib",
+        "/nix/store/bbbb-gcc",
+    ]
+    assert paths(GCC_DRV_TEXT, ["dev"]) is None
+    floating = 'Derive([("out","","r:sha256","")],[],[],"x","/bin/sh",[],[])'
+    assert paths(floating, ["out"]) is None
+    assert paths("DrvWithVersion(...)", ["out"]) is None
+
+
+def test_outputs_valid_now_asks_nix_store(tmp_path, monkeypatch):
+    drv = tmp_path / "gcc.drv"
+    drv.write_text(GCC_DRV_TEXT)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "nix-store"
+    # Prints the arguments that are not "valid": those with "lib" in them.
+    fake.write_text(
+        "#!/bin/sh\n"
+        '[ "$1 $2" = "--check-validity --print-invalid" ] || exit 9\n'
+        "shift 2\n"
+        'for p; do case "$p" in *lib*) echo "$p";; esac; done\n'
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    assert ci_gcroot.outputs_valid_now(str(drv), ["out"]) is True
+    assert ci_gcroot.outputs_valid_now(str(drv), ["lib", "out"]) is False
+    assert ci_gcroot.outputs_valid_now(str(drv), ["dev"]) is None
+    assert ci_gcroot.outputs_valid_now(str(tmp_path / "missing.drv"), ["out"]) is None
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert ci_gcroot.outputs_valid_now(str(drv), ["out"]) is None
+
+
+def test_ifd_trace_checks_each_newly_reported_output_once():
+    asked = []
+    answers = {
+        (UWSM_DRV, ("out",)): True,
+        (UWSM_DRV, ("man",)): False,
+        ("/nix/store/aaaa-gcc.drv", ("out",)): False,
+        ("/nix/store/bbbb-ca.drv", ("out",)): None,
+    }
+
+    def outputs_valid(drv, outputs):
+        asked.append((drv, outputs))
+        return answers[(drv, tuple(outputs))]
+
+    trace = ci_gcroot.IfdTrace(outputs_valid)
+    for dp in (
+        f"{UWSM_DRV}^out",
+        f"{UWSM_DRV}^out",
+        "/nix/store/aaaa-gcc.drv^out",
+        "/nix/store/aaaa-gcc.drv^out",
+        f"{UWSM_DRV}^out,man",
+        "/nix/store/bbbb-ca.drv^out",
+    ):
+        trace.feed(ifd_warning(dp))
+    trace.close()
+    assert asked == [
+        (UWSM_DRV, ["out"]),
+        ("/nix/store/aaaa-gcc.drv", ["out"]),
+        (UWSM_DRV, ["man"]),
+        ("/nix/store/bbbb-ca.drv", ["out"]),
+    ]
+    report = trace.report()
+    assert report.derived_paths == [
+        f"{UWSM_DRV}^out,man",
+        "/nix/store/aaaa-gcc.drv^out",
+        "/nix/store/bbbb-ca.drv^out",
+    ]
+    assert report.not_valid == 2
+
+
+def test_prune_keeps_mr_runs_for_a_week_by_default(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(
+        ci_gcroot,
+        "prune",
+        lambda root, now, mr_max_age, master_max_age: calls.append(
+            (root, mr_max_age, master_max_age)
+        )
+        or [],
+    )
+    env = {"CI_GCROOT_DIR": str(tmp_path)}
+    assert ci_gcroot.main(["prune"], env) == 0
+    assert ci_gcroot.main(["prune", "--mr-max-age-hours", "0"], env) == 0
+    assert calls == [
+        (tmp_path, 168 * 3600, 30 * 86400),
+        (tmp_path, 0, 30 * 86400),
+    ]

@@ -17,9 +17,10 @@
       ciGcrootDir = "/var/lib/forgejo-runner/gcroots";
       ciGcroot = self.packages.${pkgs.stdenv.hostPlatform.system}.ci-gcroot;
 
-      # Runs after each nix-gc. When GC alone could not bring /nix down to
-      # 85% used, the roots of CI's MR runs go and GC runs again; CI's master
-      # roots stay. nix_gc_store_over_target says whether /nix is still above.
+      # Runs hourly, apart from the nightly nix-gc. While /nix is more than
+      # 85% used, the roots of CI's MR runs go and everything unrooted is
+      # collected; CI's master roots stay. nix_gc_store_over_target says
+      # whether /nix is still above.
       nixGcValve = pkgs.writeShellApplication {
         name = "nix-gc-valve";
         runtimeInputs = [
@@ -30,16 +31,16 @@
         ];
         text = ''
           # KiB by which the free space on /nix is short of 15% of its size:
-          # positive while /nix is more than 85% used, as in nix.gc.options.
+          # positive while /nix is more than 85% used.
           short_kib() {
             df -P -k /nix/store | tail -n 1 | awk '{ print int($2 * 15 / 100) - $4 }'
           }
 
           short=$(short_kib)
           if (( short > 0 )); then
-            echo "/nix is $short KiB short of 15% free after GC; deleting CI's MR roots and collecting again"
+            echo "/nix is $short KiB short of 15% free; deleting CI's MR roots and collecting garbage"
             CI_GCROOT_DIR=${ciGcrootDir} ci-gcroot prune --mr-max-age-hours 0
-            nix-collect-garbage --max-freed "$((1024 * $(short_kib)))"
+            nix-collect-garbage
             short=$(short_kib)
           fi
           over=0
@@ -51,7 +52,7 @@
           textfile=${config.swanLake.exportMetrics.textfileDirectory}/nix-gc.prom
           tmp=$(mktemp "$textfile.XXXXXX")
           cat >"$tmp" <<EOF
-          # HELP nix_gc_store_over_target Whether /nix stayed above 85% used after nix-gc, with CI's MR roots deleted.
+          # HELP nix_gc_store_over_target Whether /nix stayed above 85% used after nix-gc-valve, with CI's MR roots deleted.
           # TYPE nix_gc_store_over_target gauge
           nix_gc_store_over_target $over
           EOF
@@ -81,23 +82,45 @@
 
         # No GC by the daemon in the middle of builds (clan-core's default
         # min-free of 512 MiB): it deletes CI's unrooted paths at random. The
-        # hourly nix-gc and its valve below keep /nix in bounds. max-free,
-        # also set by clan-core, has no effect with min-free = 0.
+        # nightly nix-gc and the hourly valve below keep /nix in bounds.
+        # max-free, also set by clan-core, has no effect with min-free = 0.
         nix.settings.min-free = 0;
 
         nix.extraOptions = ''
           build-dir = /nix/build
         '';
 
-        # srvos frees up to 128 GiB free on /nix, more than these builders
-        # have, so every hourly run evicts CI paths. Instead free only until
-        # /nix is at most 85% used: 15% of its size minus what is available.
-        # When that is not positive, nix-collect-garbage clamps it to 0 and
-        # deletes no store paths.
-        nix.gc.options = lib.mkForce ''--max-freed "$((1024 * $(df -P -k /nix/store | tail -n 1 | ${pkgs.gawk}/bin/awk '{ print int($2 * 15 / 100) - $4 }')))"'';
-        systemd.services.nix-gc.postStart = lib.getExe nixGcValve;
+        # Everything unrooted goes, once a night. srvos collects hourly up to
+        # a size (--max-freed), and a size-limited GC deletes in no useful
+        # order: it keeps old garbage and removes paths CI still uses.
+        nix.gc.dates = lib.mkForce [ "03:30" ];
+        nix.gc.randomizedDelaySec = lib.mkForce "15min";
+        nix.gc.options = lib.mkForce "";
 
-        # CI's GC roots (ci-gcroot): an MR run's roots go after a day, a master
+        # Store deduplication once a week, two hours after the nightly GC
+        # can start at the latest; not inline (auto-optimise-store) during
+        # builds. A missed run is skipped rather than caught up at boot,
+        # where it would start together with the GC that is caught up.
+        nix.optimise = {
+          automatic = true;
+          dates = [ "Sun 06:00" ];
+          randomizedDelaySec = "15min";
+          persistent = false;
+        };
+        nix.settings.auto-optimise-store = false;
+
+        # The 85% valve, on its own schedule so that it works whether or not
+        # the nightly GC ran.
+        systemd.services.nix-gc-valve = {
+          description = "Collect CI's MR roots and garbage while /nix is over 85% used";
+          startAt = "*:15";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = lib.getExe nixGcValve;
+          };
+        };
+
+        # CI's GC roots (ci-gcroot): an MR run's roots go after a week, a master
         # slot that no run has replaced for 30 days (a dropped matrix entry)
         # goes too.
         systemd.services.ci-gcroot-prune = {
@@ -106,7 +129,7 @@
           environment.CI_GCROOT_DIR = ciGcrootDir;
           serviceConfig = {
             Type = "oneshot";
-            ExecStart = "${lib.getExe ciGcroot} prune";
+            ExecStart = "${lib.getExe ciGcroot} prune --mr-max-age-hours 168";
           };
         };
 

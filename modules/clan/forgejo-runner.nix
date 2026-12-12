@@ -77,6 +77,11 @@
                 default = [ ];
                 description = "Extra packages placed on PATH for host-execution jobs (added to a base toolset).";
               };
+              environment = lib.mkOption {
+                type = lib.types.attrsOf lib.types.str;
+                default = { };
+                description = "Extra environment of each daemon; host-execution jobs inherit the daemon's environment.";
+              };
               supplementaryGroups = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ "podman" ];
@@ -178,7 +183,8 @@
                       # $HOME/.cache and $HOME/.config. NB: this does not reach tools
                       # run inside Bazel action sandboxes — those need --action_env.
                       DOCKER_HOST = "unix:///run/podman/podman.sock";
-                    };
+                    }
+                    // settings.environment;
                     path = [ pkgs.coreutils ] ++ baseTools ++ settings.hostPackages;
                     serviceConfig = {
                       Type = "simple";

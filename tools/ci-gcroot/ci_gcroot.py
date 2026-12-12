@@ -29,22 +29,60 @@ which makes nix warn, on stderr, once per realisation request:
 
   warning: built '<drv>^<outputs>' during evaluation due to an import from derivation
 
-whether the outputs were built, substituted or already valid. stderr is
-passed through unchanged while those lines are collected. The eval cache is
-off for these calls: a cached evaluation imports nothing and warns of
-nothing, so a rerun would lose the IFD roots of the run it replaces.
+whether the outputs were built, substituted or already valid. nix warns
+before it realises them, so as each warning arrives the outputs' validity
+is queried (nix-store --check-validity): an output not valid yet is one that
+evaluation had to fetch or build. stderr is passed through unchanged while
+those lines are collected.
+
+Eval-cache experiment. A cached evaluation imports nothing and warns of
+nothing, so with the eval cache on, a rerun of a commit leaves its IFD
+outputs unrooted; with it off, every call evaluates afresh. Each wrapped nix
+call (inputs, build, nix) runs in one of two arms, chosen by a fair coin:
+`off` (--option eval-cache false) or `on` (--option eval-cache true).
+$CI_GCROOT_EVAL_CACHE=on|off overrides the coin. Tracing is on in both.
+
+After the call, one sample per metric is pushed, best effort (a 2 s timeout;
+a failure is a warning), in the Prometheus text format to
+$CI_GCROOT_METRICS_URL (VictoriaMetrics' /api/v1/import/prometheus); unset
+or empty, nothing is pushed. The builders' NixOS configuration sets it for
+the runners. Metrics, each with the labels arm (on, off), repo, ref_class
+(master, mr), subcommand (inputs, build, nix), slot (the slot name: the CI
+matrix entry, a fixed set per repo; never the run id) and host:
+
+  ci_gcroot_call_seconds    wall time of the wrapped nix call
+  ci_gcroot_ifd_reported    derivations nix reported realising for IFD
+  ci_gcroot_ifd_not_valid   of those, the ones with an output not valid yet
+                            when the warning arrived (best effort: a fast
+                            substitution can win the race)
+  ci_gcroot_call_exit_code  the nix call's exit status
+
+Comparing the arms in MetricsQL, e.g. over two weeks:
+
+  mean wall time per arm and slot:
+    sum by (arm, slot) (sum_over_time(ci_gcroot_call_seconds[14d]))
+      / sum by (arm, slot) (count_over_time(ci_gcroot_call_seconds[14d]))
+  IFD outputs that evaluation had to fetch or build, per arm (IFD that an
+  'on' call leaves unrooted can be collected, and shows up here later):
+    sum by (arm) (sum_over_time(ci_gcroot_ifd_not_valid[14d]))
+  calls that reported any IFD (none does on an eval-cache hit), per arm:
+    sum by (arm) (count_gt_over_time(ci_gcroot_ifd_reported[14d], 0))
 """
 
 from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,15 +92,11 @@ NIX_DEFAULT_NAME = "eval"
 GENERATION_PREFIX = "run-"
 IFD_LINK_PREFIX = "ifd-"
 
-# Given right after `nix` in every call that may evaluate.
-TRACE_IFD_OPTIONS = [
-    "--option",
-    "trace-import-from-derivation",
-    "true",
-    "--option",
-    "eval-cache",
-    "false",
-]
+EVAL_CACHE_ARMS = ("off", "on")
+EVAL_CACHE_ENV = "CI_GCROOT_EVAL_CACHE"
+METRICS_URL_ENV = "CI_GCROOT_METRICS_URL"
+METRICS_PUSH_TIMEOUT_SECONDS = 2.0
+VALIDITY_CHECK_TIMEOUT_SECONDS = 5.0
 
 IFD_WARNING = re.compile(
     r"warning: built '([^']+)' during evaluation due to an import from derivation"
@@ -85,8 +119,8 @@ usage:
   Each of these roots the outputs realised for imports from derivation as
   ifd-<drv-name> in its slot.
   ci-gcroot prune [--mr-max-age-hours N] [--master-max-age-days N]
-      Delete mr/ runs older than N hours (default 24) and master/ slots not
-      replaced for N days (default 30).
+      Delete mr/ runs older than N hours (default 168, a week) and master/
+      slots not replaced for N days (default 30).
 """
 
 
@@ -117,6 +151,10 @@ def name_from_installable(installable: str) -> str:
 
 def is_master(ref: str) -> bool:
     return ref == MASTER_REF
+
+
+def ref_class(ref: str) -> str:
+    return "master" if is_master(ref) else "mr"
 
 
 @dataclass(frozen=True)
@@ -211,16 +249,188 @@ def input_paths(archive: dict) -> set[str]:
     return paths
 
 
+# --- the eval-cache experiment ----------------------------------------------
+
+
+def eval_cache_arm(env: dict[str, str], rng: random.Random) -> str:
+    """$CI_GCROOT_EVAL_CACHE when set, else a fair coin."""
+    override = env.get(EVAL_CACHE_ENV)
+    if override:
+        if override not in EVAL_CACHE_ARMS:
+            raise UsageError(
+                f"{EVAL_CACHE_ENV} is {override!r}, not one of"
+                f" {', '.join(EVAL_CACHE_ARMS)}"
+            )
+        return override
+    return rng.choice(EVAL_CACHE_ARMS)
+
+
+def nix_options(arm: str) -> list[str]:
+    """Given right after `nix` in every call that may evaluate."""
+    return [
+        "--option",
+        "trace-import-from-derivation",
+        "true",
+        "--option",
+        "eval-cache",
+        "true" if arm == "on" else "false",
+    ]
+
+
+@dataclass(frozen=True)
+class Experiment:
+    """The arm of this process's one wrapped nix call, and where its samples
+    go (no push when `metrics_url` is empty)."""
+
+    arm: str
+    metrics_url: str
+    host: str
+
+    @classmethod
+    def from_env(cls, env: dict[str, str], rng: random.Random) -> Experiment:
+        return cls(
+            arm=eval_cache_arm(env, rng),
+            metrics_url=env.get(METRICS_URL_ENV, ""),
+            host=socket.gethostname(),
+        )
+
+
+@dataclass(frozen=True)
+class CallSample:
+    arm: str
+    repo: str
+    ref_class: str
+    subcommand: str
+    slot: str
+    host: str
+    seconds: float
+    ifd_reported: int
+    ifd_not_valid: int
+    exit_code: int
+    timestamp: float
+
+
+def label_value(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def metric_lines(sample: CallSample) -> str:
+    """The sample in the Prometheus text format, one line per metric, each
+    with the call's end as its timestamp (in milliseconds)."""
+    labels = ",".join(
+        f'{key}="{label_value(value)}"'
+        for key, value in (
+            ("arm", sample.arm),
+            ("repo", sample.repo),
+            ("ref_class", sample.ref_class),
+            ("subcommand", sample.subcommand),
+            ("slot", sample.slot),
+            ("host", sample.host),
+        )
+    )
+    millis = int(sample.timestamp * 1000)
+    return "".join(
+        f"{name}{{{labels}}} {value} {millis}\n"
+        for name, value in (
+            ("ci_gcroot_call_seconds", f"{sample.seconds:.3f}"),
+            ("ci_gcroot_ifd_reported", sample.ifd_reported),
+            ("ci_gcroot_ifd_not_valid", sample.ifd_not_valid),
+            ("ci_gcroot_call_exit_code", sample.exit_code),
+        )
+    )
+
+
+def push_metrics(
+    url: str, body: str, timeout: float = METRICS_PUSH_TIMEOUT_SECONDS
+) -> bool:
+    """POSTs `body` to `url`. Any failure is logged as a warning, never
+    raised: the job does not depend on it."""
+    try:
+        request = urllib.request.Request(
+            url,
+            data=body.encode(),
+            method="POST",
+            headers={"Content-Type": "text/plain"},
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            response.read()
+        return True
+    except Exception as e:  # noqa: BLE001 -- best effort, whatever went wrong
+        log(f"warning: could not push metrics to {url}: {e}")
+        return False
+
+
+def record_call(experiment: Experiment, sample: CallSample) -> None:
+    if experiment.metrics_url:
+        push_metrics(experiment.metrics_url, metric_lines(sample))
+
+
+# --- imports from derivation ------------------------------------------------
+
+
+DRV_OUTPUT = re.compile(r'\("([^"]*)","([^"]*)","[^"]*","[^"]*"\)')
+
+
+def drv_output_paths(drv_text: str, outputs: list[str]) -> list[str] | None:
+    """The store paths of `outputs` (`*`: all) in the ATerm of a derivation,
+    or None when one has no known path (content-addressed) or is missing."""
+    if not drv_text.startswith("Derive(["):
+        return None
+    # The outputs are the first list: up to the first `)],`.
+    listed = drv_text[len("Derive([") : drv_text.find(")],") + 1]
+    paths = dict(DRV_OUTPUT.findall(listed))
+    wanted = list(paths) if "*" in outputs else outputs
+    if not wanted or any(not paths.get(output) for output in wanted):
+        return None
+    return [paths[output] for output in wanted]
+
+
+def outputs_valid_now(drv: str, outputs: list[str]) -> bool | None:
+    """Whether every one of `outputs` of `drv` is a valid store path right
+    now; None when that cannot be told."""
+    try:
+        paths = drv_output_paths(Path(drv).read_text(), outputs)
+        if paths is None:
+            return None
+        result = subprocess.run(
+            ["nix-store", "--check-validity", "--print-invalid", *paths],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=VALIDITY_CHECK_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (OSError, UnicodeDecodeError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return not result.stdout.strip()
+
+
+@dataclass(frozen=True)
+class IfdReport:
+    # `<drv>^<out>[,<out>...]`, one per derivation, in the order first seen.
+    derived_paths: list[str]
+    # How many of those had an output not valid when first reported.
+    not_valid: int
+
+
 class IfdTrace:
     """Collects the DerivedPaths of nix's trace-import-from-derivation
     warnings from stderr, fed in chunks as they arrive. A derivation reported
     more than once (nix warns on every realisation request, and names only
     the first derivation of a context) is kept once, with the union of its
-    outputs."""
+    outputs. Each newly reported output is passed to `outputs_valid` at once;
+    a derivation it answers False for counts as not valid."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        outputs_valid: Callable[[str, list[str]], bool | None] | None = None,
+    ) -> None:
         self._pending = b""
         self._outputs: dict[str, list[str]] = {}
+        self._outputs_valid = outputs_valid
+        self._not_valid: set[str] = set()
 
     def feed(self, chunk: bytes) -> None:
         *lines, self._pending = (self._pending + chunk).split(b"\n")
@@ -241,14 +451,21 @@ class IfdTrace:
         if not sep or not drv.endswith(".drv") or not outputs:
             return
         known = self._outputs.setdefault(drv, [])
+        new = []
         for output in outputs.split(","):
-            if output not in known:
-                known.append(output)
+            if output not in known and output not in new:
+                new.append(output)
+        known.extend(new)
+        if new and self._outputs_valid and self._outputs_valid(drv, new) is False:
+            self._not_valid.add(drv)
 
     def derived_paths(self) -> list[str]:
         """`<drv>^<out>[,<out>...]`, one per derivation, in the order first
         seen."""
         return [f"{drv}^{','.join(outputs)}" for drv, outputs in self._outputs.items()]
+
+    def report(self) -> IfdReport:
+        return IfdReport(self.derived_paths(), len(self._not_valid))
 
 
 def drv_name(drv: str) -> str:
@@ -296,11 +513,11 @@ def write_stderr(data: bytes) -> None:
 
 def run_traced(
     cmd: list[str], *, capture: bool = False
-) -> tuple[subprocess.CompletedProcess, list[str]]:
+) -> tuple[subprocess.CompletedProcess, IfdReport]:
     """Runs `cmd` like `run`, its stderr passed through unchanged as it
-    arrives, and returns with it the DerivedPaths of the
-    import-from-derivation warnings in that stderr."""
-    trace = IfdTrace()
+    arrives, and returns with it the import-from-derivation warnings in that
+    stderr."""
+    trace = IfdTrace(outputs_valid_now)
     sys.stderr.flush()
     proc = subprocess.Popen(
         cmd, stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE
@@ -321,9 +538,47 @@ def run_traced(
     proc.stderr.close()
     if capture:
         proc.stdout.close()
-    return subprocess.CompletedProcess(cmd, returncode, stdout, None), (
-        trace.derived_paths()
+    return subprocess.CompletedProcess(cmd, returncode, stdout, None), trace.report()
+
+
+def run_wrapped(
+    job: Job,
+    experiment: Experiment,
+    subcommand: str,
+    name: str,
+    nix_args: list[str],
+    *,
+    capture: bool = False,
+) -> tuple[subprocess.CompletedProcess, list[str]]:
+    """`nix NIX_ARG...` traced, in the experiment's arm, timed and recorded.
+    Returns the call's result and the DerivedPaths imported during its
+    evaluation."""
+    log(f"eval cache {experiment.arm} for this call")
+    started = time.monotonic()
+    result, ifd = run_traced(
+        ["nix", *nix_options(experiment.arm), *nix_args], capture=capture
     )
+    seconds = time.monotonic() - started
+    try:
+        record_call(
+            experiment,
+            CallSample(
+                arm=experiment.arm,
+                repo=job.repo,
+                ref_class=ref_class(job.ref),
+                subcommand=subcommand,
+                slot=sanitize(name),
+                host=experiment.host,
+                seconds=seconds,
+                ifd_reported=len(ifd.derived_paths),
+                ifd_not_valid=ifd.not_valid,
+                exit_code=result.returncode,
+                timestamp=time.time(),
+            ),
+        )
+    except Exception as e:  # noqa: BLE001 -- the job never depends on it
+        log(f"warning: could not record the call: {e}")
+    return result, ifd.derived_paths
 
 
 class CommandFailed(Exception):
@@ -372,24 +627,18 @@ def root_ifd_outputs(slot: Path, derived_paths: list[str]) -> None:
 # --- subcommands -----------------------------------------------------------
 
 
-def cmd_inputs(job: Job, nix_args: list[str]) -> int:
+def cmd_inputs(job: Job, experiment: Experiment, nix_args: list[str]) -> int:
     # The flake.lock of the checkout stays as committed: later steps of the
     # job may read it.
-    cmd = [
-        "nix",
-        *TRACE_IFD_OPTIONS,
-        "flake",
-        "archive",
-        "--json",
-        "--no-write-lock-file",
-        *nix_args,
-    ]
-    result, ifd = run_traced(cmd, capture=True)
+    args = ["flake", "archive", "--json", "--no-write-lock-file", *nix_args]
+    result, ifd = run_wrapped(
+        job, experiment, "inputs", FLAKE_INPUTS_NAME, args, capture=True
+    )
     slot = job.slot(FLAKE_INPUTS_NAME)
     slot.mkdir(parents=True, exist_ok=True)
     root_ifd_outputs(slot, ifd)
     if result.returncode != 0:
-        raise CommandFailed(cmd, result.returncode)
+        raise CommandFailed(result.args, result.returncode)
     archive = json.loads(result.stdout)
     paths = sorted(input_paths(archive))
     # One link per store path, named after it, so jobs of a run that share
@@ -401,19 +650,17 @@ def cmd_inputs(job: Job, nix_args: list[str]) -> int:
     return 0
 
 
-def cmd_build(job: Job, installable: str, name: str, nix_args: list[str]) -> int:
+def cmd_build(
+    job: Job, experiment: Experiment, installable: str, name: str, nix_args: list[str]
+) -> int:
     slot = job.slot(name)
     slot.mkdir(parents=True, exist_ok=True)
-    result, ifd = run_traced(
-        [
-            "nix",
-            *TRACE_IFD_OPTIONS,
-            "build",
-            installable,
-            "--out-link",
-            str(slot / "result"),
-            *nix_args,
-        ]
+    result, ifd = run_wrapped(
+        job,
+        experiment,
+        "build",
+        name,
+        ["build", installable, "--out-link", str(slot / "result"), *nix_args],
     )
     root_ifd_outputs(slot, ifd)
     if result.returncode != 0:
@@ -423,10 +670,10 @@ def cmd_build(job: Job, installable: str, name: str, nix_args: list[str]) -> int
     return 0
 
 
-def cmd_nix(job: Job, name: str, nix_args: list[str]) -> int:
+def cmd_nix(job: Job, experiment: Experiment, name: str, nix_args: list[str]) -> int:
     slot = job.slot(name)
     slot.mkdir(parents=True, exist_ok=True)
-    result, ifd = run_traced(["nix", *TRACE_IFD_OPTIONS, *nix_args])
+    result, ifd = run_wrapped(job, experiment, "nix", name, nix_args)
     root_ifd_outputs(slot, ifd)
     if result.returncode != 0:
         return result.returncode
@@ -512,7 +759,7 @@ def main(argv: list[str], env: dict[str, str]) -> int:
         return 0 if argv else 2
     command, args = argv[0], argv[1:]
     if command == "prune":
-        hours, args = number_option(args, "--mr-max-age-hours", 24)
+        hours, args = number_option(args, "--mr-max-age-hours", 168)
         days, args = number_option(args, "--master-max-age-days", 30)
         if args:
             raise UsageError(f"prune: unexpected arguments: {' '.join(args)}")
@@ -521,15 +768,20 @@ def main(argv: list[str], env: dict[str, str]) -> int:
             log(f"deleted {path}")
         return 0
     job = Job.from_env(env)
+    experiment = Experiment.from_env(env, random.SystemRandom())
     if command == "inputs":
-        return cmd_inputs(job, args)
+        return cmd_inputs(job, experiment, args)
     if command == "build":
         name, args = take_option(args, "--name")
         if not args or args[0].startswith("-"):
             raise UsageError("build: the installable comes first")
         installable, nix_args = args[0], args[1:]
         return cmd_build(
-            job, installable, name or name_from_installable(installable), nix_args
+            job,
+            experiment,
+            installable,
+            name or name_from_installable(installable),
+            nix_args,
         )
     if command == "nix":
         if "--" not in args:
@@ -540,7 +792,7 @@ def main(argv: list[str], env: dict[str, str]) -> int:
             raise UsageError(f"nix: unexpected arguments: {' '.join(rest)}")
         if not args[split + 1 :]:
             raise UsageError("nix: no nix arguments after `--`")
-        return cmd_nix(job, name or NIX_DEFAULT_NAME, args[split + 1 :])
+        return cmd_nix(job, experiment, name or NIX_DEFAULT_NAME, args[split + 1 :])
     raise UsageError(f"unknown command {command!r}")
 
 

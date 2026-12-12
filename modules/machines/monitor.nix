@@ -448,8 +448,8 @@ in
                       (vmAlertRule {
                         uid = "nix-gc-over-target";
                         title = "nix GC cannot bring /nix below 85%";
-                        # 1 when the last nix-gc run, after dropping the CI MR roots and
-                        # collecting again, still left /nix above 85% used.
+                        # 1 when the last hourly nix-gc-valve run, after dropping the CI MR
+                        # roots and collecting garbage, still left /nix above 85% used.
                         expr = "max by (bhost) (nix_gc_store_over_target)";
                         threshold = {
                           type = "gt";
@@ -458,10 +458,10 @@ in
                         for = "0s";
                         summary = "{{ $labels.bhost }}: nix GC cannot bring /nix below 85% used";
                         description = ''
-                          The hourly nix-gc on {{ $labels.bhost }} deleted every unrooted path and
-                          every CI MR root, and /nix is still above 85% used: the CI master roots
+                          The hourly nix-gc-valve on {{ $labels.bhost }} deleted every CI MR root and
+                          every unrooted path, and /nix is still above 85% used: the CI master roots
                           (/var/lib/forgejo-runner/gcroots/master) and other roots hold the rest.
-                          On the host: journalctl -u nix-gc, du -sh /nix/store, nix-store --gc
+                          On the host: journalctl -u nix-gc-valve, du -sh /nix/store, nix-store --gc
                           --print-roots, and ls /var/lib/forgejo-runner/gcroots/master/* for
                           slots that are no longer built (deleting a slot frees it at the next GC).
                         '';

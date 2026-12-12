@@ -36,6 +36,9 @@ in
       inputs.niks3.packages.x86_64-linux.niks3
       self.packages.${system}.ci-gcroot
     ];
+    # Where ci-gcroot pushes a sample per wrapped nix call: the home
+    # network's VictoriaMetrics.
+    environment.CI_GCROOT_METRICS_URL = "http://${config.inventory.ipAllocation.monitor.home.primary.address}:8428/api/v1/import/prometheus";
     supplementaryGroups = [
       "podman"
       "nix-access-tokens"
