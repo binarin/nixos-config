@@ -196,6 +196,17 @@ def test_run_traced_passes_stderr_through_and_collects_ifd(capfd):
     assert ifd.derived_paths == [f"{UWSM_DRV}^out"]
     err = capfd.readouterr().err
     assert err == "evaluating\n" + ifd_warning(UWSM_DRV + "^out").decode()
+    assert result.stderr is None
+
+
+def test_run_traced_keeps_stderr_when_asked(capfd):
+    script = "import sys; sys.stderr.write('error: one\\n'); sys.exit(1)"
+    result, _ = ci_gcroot.run_traced(
+        [sys.executable, "-c", script], capture=True, keep_stderr=True
+    )
+    assert result.returncode == 1
+    assert result.stderr == "error: one\n"
+    assert capfd.readouterr().err == "error: one\n"
 
 
 def test_ifd_link_names():
@@ -293,7 +304,7 @@ class FakeNix:
                 stdout = reply
         return subprocess.CompletedProcess(cmd, self.returncode, stdout, None)
 
-    def traced(self, cmd, *, capture=False):
+    def traced(self, cmd, *, capture=False, keep_stderr=False):
         return self(cmd, capture=capture), ci_gcroot.IfdReport(
             self.ifd, self.ifd_not_valid
         )
@@ -437,6 +448,167 @@ def test_inputs_roots_each_input_by_its_store_name(tmp_path, monkeypatch):
             str(slot / "aaa-source"),
         ],
     ]
+
+
+# --- the narHash mismatch of a clean checkout with smudge filters ------------
+
+
+def narhash_mismatch(url: str) -> str:
+    """nix 2.35's error for the input `url` (abridged JSON)."""
+    return (
+        "error:\n"
+        f"       … while fetching the input '{url}'\n"
+        "\n"
+        "       error: mismatch in field 'narHash' of input"
+        ' \'{"narHash":"sha256-7JVWH=","type":"git"}\','
+        ' got \'{"narHash":"sha256-US5lT=","type":"git"}\'\n'
+    )
+
+
+def self_url(checkout: Path) -> str:
+    return (
+        f"git+file://{checkout}?ref=refs/heads/master"
+        "&rev=a84628df0000000000000000000000000000000&shallow=1"
+    )
+
+
+def test_self_narhash_mismatch_names_the_checkout_itself(tmp_path):
+    checkout = tmp_path / "hostexecutor"
+    (checkout / "sub").mkdir(parents=True)
+    url = self_url(checkout)
+    assert ci_gcroot.self_narhash_mismatch(narhash_mismatch(url), checkout) == url
+    # The flake in a directory of the checkout: nix fetches the checkout.
+    assert (
+        ci_gcroot.self_narhash_mismatch(narhash_mismatch(url), checkout / "sub") == url
+    )
+    coloured = narhash_mismatch(f"\x1b[35;1m{url}\x1b[0m")
+    assert ci_gcroot.self_narhash_mismatch(coloured, checkout) == url
+
+
+def test_self_narhash_mismatch_ignores_other_inputs_and_errors(tmp_path):
+    checkout = tmp_path / "hostexecutor"
+    other = tmp_path / "swan-lake-common"
+    for d in (checkout, other):
+        d.mkdir()
+    for stderr in (
+        narhash_mismatch(self_url(other)),
+        narhash_mismatch("github:NixOS/nixpkgs/0123abc"),
+        narhash_mismatch(f"path:{checkout}"),
+        f"error: getting status of '{checkout}': No such file or directory\n",
+        "error: hash mismatch in fixed-output derivation '/nix/store/x.drv'\n",
+        "",
+    ):
+        assert ci_gcroot.self_narhash_mismatch(stderr, checkout) is None, stderr
+
+
+class ScriptedArchive:
+    """Stands in for `run_traced`: answers the archive calls in order from
+    `replies` (returncode, stdout, stderr), and records them."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def __call__(self, cmd, *, capture=False, keep_stderr=False):
+        self.calls.append(cmd)
+        returncode, stdout, stderr = self.replies.pop(0)
+        result = subprocess.CompletedProcess(
+            cmd, returncode, stdout, stderr if keep_stderr else None
+        )
+        return result, ci_gcroot.IfdReport([], 0)
+
+
+ARCHIVE_CALL = [
+    "nix",
+    *TRACE,
+    "flake",
+    "archive",
+    "--json",
+    "--no-write-lock-file",
+]
+ARCHIVE = json.dumps({"inputs": {"a": {"path": "/nix/store/aaa-source"}}})
+
+
+def scripted_archive(tmp_path, monkeypatch, replies):
+    """Runs in a checkout under tmp_path, archive calls answered by
+    `replies`, every other command (nix-store --add-root) by a FakeNix."""
+    checkout = tmp_path / "hostexecutor"
+    checkout.mkdir()
+    monkeypatch.chdir(checkout)
+    archive = ScriptedArchive(replies)
+    others = FakeNix()
+    monkeypatch.setattr(ci_gcroot, "run", others)
+    monkeypatch.setattr(ci_gcroot, "run_traced", archive)
+    return checkout, archive, others
+
+
+def test_inputs_retries_once_on_a_narhash_mismatch_of_the_checkout(
+    tmp_path, monkeypatch, capsys
+):
+    checkout = tmp_path / "hostexecutor"
+    _, archive, others = scripted_archive(
+        tmp_path,
+        monkeypatch,
+        [(1, "", narhash_mismatch(self_url(checkout))), (0, ARCHIVE, "")],
+    )
+    j = job(tmp_path, "refs/pull/3/head")
+
+    assert ci_gcroot.cmd_inputs(j, OFF, []) == 0
+
+    assert archive.calls == [ARCHIVE_CALL, ARCHIVE_CALL]
+    slot = j.root / "mr/42/nixos-config/flake-inputs"
+    assert others.calls == [
+        [
+            "nix-store",
+            "--realise",
+            "/nix/store/aaa-source",
+            "--add-root",
+            str(slot / "aaa-source"),
+        ]
+    ]
+    warnings = [
+        line for line in capsys.readouterr().err.splitlines() if "warning" in line
+    ]
+    assert warnings == [
+        f"ci-gcroot: warning: narHash mismatch of the checkout itself"
+        f" ({self_url(checkout)}), the known nix bug with smudge filters in a"
+        " clean git tree (e.g. git-crypt unlocked); retrying once"
+    ]
+
+
+def test_inputs_fails_when_the_retry_fails_too(tmp_path, monkeypatch):
+    checkout = tmp_path / "hostexecutor"
+    mismatch = narhash_mismatch(self_url(checkout))
+    _, archive, others = scripted_archive(
+        tmp_path, monkeypatch, [(1, "", mismatch), (1, "", mismatch)]
+    )
+    j = job(tmp_path, "refs/heads/master", run_id=8)
+    older = j.root / "master/nixos-config/flake-inputs/run-7"
+    older.mkdir(parents=True)
+
+    with pytest.raises(ci_gcroot.CommandFailed):
+        ci_gcroot.cmd_inputs(j, OFF, [])
+
+    assert archive.calls == [ARCHIVE_CALL, ARCHIVE_CALL]
+    assert others.calls == []
+    assert older.is_dir()
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket'\n",
+        narhash_mismatch("github:NixOS/nixpkgs/0123abc"),
+    ],
+)
+def test_inputs_does_not_retry_other_failures(tmp_path, monkeypatch, stderr):
+    _, archive, _ = scripted_archive(tmp_path, monkeypatch, [(1, "", stderr)])
+    j = job(tmp_path, "refs/pull/3/head")
+
+    with pytest.raises(ci_gcroot.CommandFailed):
+        ci_gcroot.cmd_inputs(j, OFF, [])
+
+    assert archive.calls == [ARCHIVE_CALL]
 
 
 def test_command_line(tmp_path, monkeypatch):

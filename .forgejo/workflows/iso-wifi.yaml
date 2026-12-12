@@ -9,11 +9,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: master
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      # Before the unlock: nix fails to archive a clean checkout with
+      # smudge filters (unlocked git-crypt) the first time it sees a rev.
+      - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
       - name: Build WiFi-enabled ISO
         run: nix run .#env-aware-nix-run -- .#ncf -- iso build-wifi --output "$RUNNER_TEMP/nixos-wifi.iso" --password-file files/agares-guest.git-crypt
       - name: Upload ISO to garage

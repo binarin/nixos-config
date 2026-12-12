@@ -17,8 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      # Before the unlock: after it, the archive of the unlocked checkout
-      # failed with a narHash mismatch of the checkout itself.
+      # Before the unlock: nix fails to archive a clean checkout with
+      # smudge filters (unlocked git-crypt) the first time it sees a rev.
       - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
@@ -58,11 +58,13 @@ jobs:
         config: ${{ fromJSON(needs.define-matrix.outputs.configurations) }}
     steps:
       - uses: actions/checkout@v4
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      # Before the unlock: nix fails to archive a clean checkout with
+      # smudge filters (unlocked git-crypt) the first time it sees a rev.
+      - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
       - name: get artifact name
         id: artifact
         run: |

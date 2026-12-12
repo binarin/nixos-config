@@ -81,6 +81,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -102,12 +103,18 @@ IFD_WARNING = re.compile(
     r"warning: built '([^']+)' during evaluation due to an import from derivation"
 )
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+# nix's error when the hash of a fetched input differs from its locked one,
+# with the input it was fetching.
+NARHASH_MISMATCH = re.compile(
+    r"while fetching the input '([^']+)'\s+error: mismatch in field 'narHash'"
+)
 
 USAGE = """\
 usage:
   ci-gcroot inputs [NIX_ARG...]
       nix flake archive --json, and root every input it lists (slot
-      flake-inputs).
+      flake-inputs). Retried once when nix fails with a narHash mismatch
+      of the checkout itself (a nix bug with smudge filters).
   ci-gcroot build INSTALLABLE [--name NAME] [NIX_ARG...]
       nix build INSTALLABLE with its out-link in slot NAME (default: the
       installable's attribute path). nix's stdout is passed through, so
@@ -512,12 +519,14 @@ def write_stderr(data: bytes) -> None:
 
 
 def run_traced(
-    cmd: list[str], *, capture: bool = False
+    cmd: list[str], *, capture: bool = False, keep_stderr: bool = False
 ) -> tuple[subprocess.CompletedProcess, IfdReport]:
     """Runs `cmd` like `run`, its stderr passed through unchanged as it
     arrives, and returns with it the import-from-derivation warnings in that
-    stderr."""
+    stderr. With `keep_stderr`, the result's stderr holds that stderr as
+    text too."""
     trace = IfdTrace(outputs_valid_now)
+    kept: list[bytes] = []
     sys.stderr.flush()
     proc = subprocess.Popen(
         cmd, stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE
@@ -528,6 +537,8 @@ def run_traced(
         while chunk := os.read(fd, 65536):
             write_stderr(chunk)
             trace.feed(chunk)
+            if keep_stderr:
+                kept.append(chunk)
         trace.close()
 
     pumper = threading.Thread(target=pump)
@@ -538,7 +549,11 @@ def run_traced(
     proc.stderr.close()
     if capture:
         proc.stdout.close()
-    return subprocess.CompletedProcess(cmd, returncode, stdout, None), trace.report()
+    stderr = b"".join(kept).decode(errors="replace") if keep_stderr else None
+    return (
+        subprocess.CompletedProcess(cmd, returncode, stdout, stderr),
+        trace.report(),
+    )
 
 
 def run_wrapped(
@@ -549,6 +564,7 @@ def run_wrapped(
     nix_args: list[str],
     *,
     capture: bool = False,
+    keep_stderr: bool = False,
 ) -> tuple[subprocess.CompletedProcess, list[str]]:
     """`nix NIX_ARG...` traced, in the experiment's arm, timed and recorded.
     Returns the call's result and the DerivedPaths imported during its
@@ -556,7 +572,9 @@ def run_wrapped(
     log(f"eval cache {experiment.arm} for this call")
     started = time.monotonic()
     result, ifd = run_traced(
-        ["nix", *nix_options(experiment.arm), *nix_args], capture=capture
+        ["nix", *nix_options(experiment.arm), *nix_args],
+        capture=capture,
+        keep_stderr=keep_stderr,
     )
     seconds = time.monotonic() - started
     try:
@@ -627,13 +645,57 @@ def root_ifd_outputs(slot: Path, derived_paths: list[str]) -> None:
 # --- subcommands -----------------------------------------------------------
 
 
+def self_narhash_mismatch(stderr: str, checkout: Path) -> str | None:
+    """The input's URL when nix's `stderr` reports a narHash mismatch while
+    fetching a git+file input of `checkout` itself (the checkout or a
+    directory above it), else None."""
+    match = NARHASH_MISMATCH.search(ANSI_ESCAPE.sub("", stderr))
+    if not match:
+        return None
+    url = urllib.parse.urlsplit(match.group(1))
+    if url.scheme != "git+file":
+        return None
+    fetched = Path(urllib.parse.unquote(url.path)).resolve()
+    checkout = checkout.resolve()
+    if fetched == checkout or fetched in checkout.parents:
+        return match.group(1)
+    return None
+
+
 def cmd_inputs(job: Job, experiment: Experiment, nix_args: list[str]) -> int:
     # The flake.lock of the checkout stays as committed: later steps of the
     # job may read it.
     args = ["flake", "archive", "--json", "--no-write-lock-file", *nix_args]
     result, ifd = run_wrapped(
-        job, experiment, "inputs", FLAKE_INPUTS_NAME, args, capture=True
+        job,
+        experiment,
+        "inputs",
+        FLAKE_INPUTS_NAME,
+        args,
+        capture=True,
+        keep_stderr=True,
     )
+    # A nix bug: in a clean git tree with smudge filters (an unlocked
+    # git-crypt checkout), `nix flake archive` hashes the flake itself twice
+    # in one call, the smudged working tree when locking and the git objects
+    # when fetching it by rev, and fails on the difference. Only the first
+    # call per rev fails: that call puts the rev's hash in nix's fetcher
+    # cache, and the next one uses it.
+    mismatched = (
+        self_narhash_mismatch(result.stderr or "", Path.cwd())
+        if result.returncode != 0
+        else None
+    )
+    if mismatched:
+        log(
+            f"warning: narHash mismatch of the checkout itself ({mismatched}),"
+            " the known nix bug with smudge filters in a clean git tree"
+            " (e.g. git-crypt unlocked); retrying once"
+        )
+        result, retried_ifd = run_wrapped(
+            job, experiment, "inputs", FLAKE_INPUTS_NAME, args, capture=True
+        )
+        ifd = list(dict.fromkeys(ifd + retried_ifd))
     slot = job.slot(FLAKE_INPUTS_NAME)
     slot.mkdir(parents=True, exist_ok=True)
     root_ifd_outputs(slot, ifd)
