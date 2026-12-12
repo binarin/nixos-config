@@ -26,8 +26,9 @@ runs:
 
         # A system's closure must not hold the flake's own source (common's
         # check-no-flake-source-leak resolves a deploy-rs profile to its
-        # system and skips entries that are no system)
-        nix run .#env-aware-nix-run -- .#check-no-flake-source-leak -- --entry "$GCROOT_NAME" $STORE_PATH
+        # system and skips entries that are no system). The nix on PATH, so
+        # that in an MR job it is common's of the MR in swl.toml.
+        nix run .#check-no-flake-source-leak -- --entry "$GCROOT_NAME" $STORE_PATH
 
         # If paths-file requested, extract build closure (includes build-time deps)
         if [[ -n "$PATHS_FILE" ]]; then
