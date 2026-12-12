@@ -16,7 +16,7 @@ in
         (pkgs.writeShellApplication {
           name = "smart-browser-chooser";
           runtimeInputs = [
-            pkgs.google-chrome
+            pkgs.shitty-shit-google-chrome
             pkgs.gnugrep
           ];
           text = selfLib.read "bin/smart-browser-chooser";
