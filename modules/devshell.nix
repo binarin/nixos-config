@@ -117,6 +117,17 @@
           wrapProgram $out/bin/ncf \
             --prefix PATH : ${pkgs.lib.makeBinPath ncfRuntimeDeps}
         '';
+
+        # The tarball tests run bsdtar and tar with zstd and xz.
+        nativeCheckInputs = [
+          pkgs.python3.pkgs.pytestCheckHook
+          pkgs.libarchive
+          pkgs.zstd
+          pkgs.xz
+        ];
+        # It checks the dev shell's PATH, not the package: the workflow
+        # tool-tests.yaml runs it there.
+        disabledTestPaths = [ "tests/test_external_deps.py" ];
       };
 
       ncfPythonEnv = pkgs.python3.withPackages (ps: ncf.dependencies ++ [ ps.pytest ]);
@@ -152,6 +163,7 @@
         ];
 
         pythonImportsCheck = [ "monitoring" ];
+        nativeCheckInputs = [ pkgs.python3.pkgs.pytestCheckHook ];
       };
 
       monitoringPythonEnv = pkgs.python3.withPackages (ps: [

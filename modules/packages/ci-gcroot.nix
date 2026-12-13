@@ -20,6 +20,12 @@ in
         buildInputs = [ pkgs.python3 ];
         dontConfigure = true;
         dontBuild = true;
+        doCheck = true;
+        checkPhase = ''
+          runHook preCheck
+          ${pkgs.python3.withPackages (ps: [ ps.pytest ])}/bin/python3 -m pytest -q -p no:cacheprovider
+          runHook postCheck
+        '';
         installPhase = ''
           runHook preInstall
           install -Dm755 ci_gcroot.py $out/bin/ci-gcroot
@@ -27,16 +33,5 @@ in
         '';
         meta.mainProgram = "ci-gcroot";
       };
-
-      tests.ci-gcroot =
-        pkgs.runCommand "ci-gcroot-tests"
-          {
-            nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pytest ])) ];
-          }
-          ''
-            cp ${src}/*.py .
-            python3 -m pytest -q -p no:cacheprovider
-            touch $out
-          '';
     };
 }
