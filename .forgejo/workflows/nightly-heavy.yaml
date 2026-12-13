@@ -14,14 +14,13 @@ jobs:
     runs-on: native
     steps:
       # Temp files go to RUNNER_TEMP, which the runner removes at job end,
-      # also when the job fails or is cancelled: TMPDIR (nix develop's
-      # nix-shell.*, the injected image, libguestfs's tmpdir) and
-      # XDG_RUNTIME_DIR (libguestfs's socket dir, /tmp without it).
-      - name: temp dirs under RUNNER_TEMP
-        run: |
-          install -d -m 0700 "$RUNNER_TEMP/xdg-runtime"
-          echo "TMPDIR=$RUNNER_TEMP" >> "$FORGEJO_ENV"
-          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/xdg-runtime" >> "$FORGEJO_ENV"
+      # also when the job fails or is cancelled: nix develop's nix-shell.*,
+      # the injected image and libguestfs's tmpdir. libguestfs's socket dir
+      # stays in /tmp (no XDG_RUNTIME_DIR): a socket path under RUNNER_TEMP
+      # exceeds the 107-byte AF_UNIX limit. It holds only sockets, and the
+      # builders' tmpfiles age /tmp after a day.
+      - name: temp dir under RUNNER_TEMP
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$FORGEJO_ENV"
       - uses: actions/checkout@v4
         with:
           ref: master
