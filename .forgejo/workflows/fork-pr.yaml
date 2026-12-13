@@ -35,7 +35,8 @@ jobs:
           cat "$FORGEJO_OUTPUT"
 
   nix-build:
-    name: build ${{ matrix.config }}
+    # Titled by the entry's short label; the steps use its name.
+    name: ${{ matrix.config.label }}
     runs-on: native
     needs: define-matrix
     strategy:
@@ -56,4 +57,4 @@ jobs:
       - run: nix run .#ci-gcroot -- inputs
       - uses: ./.forgejo/actions/build-nix
         with:
-          config: ${{ matrix.config }}
+          config: ${{ matrix.config.name }}

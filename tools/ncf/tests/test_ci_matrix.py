@@ -1,8 +1,13 @@
 """Tests for the CI matrix names and build paths of `ncf ci`."""
 
+import json
+import subprocess
+from pathlib import Path
+
 import pytest
 
-from ncf.commands.ci import expand_matrix_entry, get_build_path
+from ncf.commands import ci
+from ncf.commands.ci import expand_matrix_entry, get_build_path, run_matrix
 
 
 @pytest.mark.parametrize(
@@ -35,3 +40,23 @@ def test_build_path_is_the_ci_matrix_attribute():
     assert get_build_path("d:system:acme") == (
         ".#ciMatrix.x86_64-linux.deploy-system-acme"
     )
+
+
+def test_matrix_is_the_flakes_ci_matrix_labels(monkeypatch, capsys):
+    jobs = [
+        {"label": "d:system:acme", "name": "deploy-system-acme"},
+        {"label": "t:nct-clippy", "name": "test-nct-clippy"},
+    ]
+    commands = []
+
+    def fake_run_command(cmd, cwd=None, **kwargs):
+        commands.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(jobs), stderr="")
+
+    monkeypatch.setattr(ci.config, "find_repo_root", lambda: Path("/repo"))
+    monkeypatch.setattr(ci, "run_command", fake_run_command)
+    run_matrix()
+    assert commands == [
+        ["nix", "eval", "--json", ".#ciMatrixLabels.x86_64-linux"],
+    ]
+    assert json.loads(capsys.readouterr().out) == jobs

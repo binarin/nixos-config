@@ -22,10 +22,11 @@ jobs:
       - run: nix run .#ci-gcroot -- inputs
       - id: define
         run: |
-          echo "entries=$(nix eval --json .#ciMatrixHeavy.x86_64-linux --apply builtins.attrNames)" >> "$FORGEJO_OUTPUT"
+          echo "entries=$(nix eval --json .#ciMatrixHeavyLabels.x86_64-linux)" >> "$FORGEJO_OUTPUT"
           cat "$FORGEJO_OUTPUT"
   nix-build:
-    name: build ${{ matrix.entry }}
+    # Titled by the entry's short label; the steps use its name.
+    name: ${{ matrix.entry.label }}
     runs-on: native
     needs: define-matrix
     strategy:
@@ -43,4 +44,4 @@ jobs:
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       # The out-link is a GC root on this builder, slot named after the entry.
-      - run: nix run .#ci-gcroot -- build .#ciMatrixHeavy.x86_64-linux.${{ matrix.entry }} --name ${{ matrix.entry }} --print-build-logs
+      - run: nix run .#ci-gcroot -- build .#ciMatrixHeavy.x86_64-linux.${{ matrix.entry.name }} --name ${{ matrix.entry.name }} --print-build-logs

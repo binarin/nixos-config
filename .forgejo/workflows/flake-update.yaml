@@ -121,7 +121,8 @@ jobs:
         run: |
           echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"
   build-configs:
-    name: build ${{ matrix.config }}
+    # Titled by the entry's short label; the steps use its name.
+    name: ${{ matrix.config.label }}
     runs-on: native
     needs: define-matrix
     strategy:
@@ -141,7 +142,7 @@ jobs:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
       - uses: ./.forgejo/actions/build-nix
         with:
-          config: ${{ matrix.config }}
+          config: ${{ matrix.config.name }}
   create-pr:
     runs-on: native
     needs: build-configs

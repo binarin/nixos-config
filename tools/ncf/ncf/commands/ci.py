@@ -140,13 +140,16 @@ def get_deploy_profiles() -> list[tuple[str, str]]:
     return [(p["nodeName"], p["profileName"]) for p in profiles]
 
 
-def get_matrix_entries() -> list[str]:
-    """Get the CI matrix's entries: the names of ciMatrix.x86_64-linux.
+def get_matrix_entries() -> list[dict[str, str]]:
+    """Get the CI matrix's entries, as {"name", "label"}: ciMatrixLabels.x86_64-linux.
 
-    The flake's ciMatrix is common's lib.ciMatrix (flakeModules.ci-matrix):
-    deploy-<profile>-<node>, nixos-config-<name> (not a deploy node, unless
-    ci.doBuild is false), home-config-<name>, package-<name>,
-    devshell-<name>, system-config-<name> and test-<name>.
+    The flake's ciMatrix is common's lib.ciMatrix (flakeModules.ci-matrix).
+    A job builds and roots its entry by name and is titled by its label:
+    deploy-<profile>-<node> (d:<profile>:<node>), nixos-config-<name>
+    (c:<name>; not a deploy node, unless ci.doBuild is false),
+    home-config-<name> (h:<name>), package-<name> (p:<name>),
+    devshell-<name> (s:<name>), system-config-<name> (m:<name>) and
+    test-<name> (t:<name>).
     """
     repo_root = config.find_repo_root()
     result = run_command(
@@ -154,9 +157,7 @@ def get_matrix_entries() -> list[str]:
             "nix",
             "eval",
             "--json",
-            f".#ciMatrix.{MATRIX_SYSTEM}",
-            "--apply",
-            "builtins.attrNames",
+            f".#ciMatrixLabels.{MATRIX_SYSTEM}",
         ],
         cwd=repo_root,
     )
@@ -195,7 +196,7 @@ def get_build_path(entry: str) -> str:
 
 
 def run_matrix() -> None:
-    """Output JSON array of matrix entries for CI dynamic matrix."""
+    """Output JSON array of matrix entries, {"name", "label"}, for CI's dynamic matrix."""
     entries = get_matrix_entries()
     print(json.dumps(entries))
 

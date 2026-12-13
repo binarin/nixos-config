@@ -49,7 +49,8 @@ jobs:
           path: ${{ runner.temp }}/flake-inputs.paths
           retention-days: 7
   nix-build:
-    name: build ${{ matrix.config }}
+    # Titled by the entry's short label; the steps use its name.
+    name: ${{ matrix.config.label }}
     runs-on: native
     needs: define-matrix
     strategy:
@@ -68,10 +69,10 @@ jobs:
       - name: get artifact name
         id: artifact
         run: |
-          echo "name=$(nix run .#env-aware-nix-run -- .#ncf -- ci expand-matrix-entry '${{ matrix.config }}')" >> "$FORGEJO_OUTPUT"
+          echo "name=$(nix run .#env-aware-nix-run -- .#ncf -- ci expand-matrix-entry '${{ matrix.config.name }}')" >> "$FORGEJO_OUTPUT"
       - uses: ./.forgejo/actions/build-nix
         with:
-          config: ${{ matrix.config }}
+          config: ${{ matrix.config.name }}
           paths-file: ${{ runner.temp }}/${{ steps.artifact.outputs.name }}.paths
       - uses: ./.forgejo/actions/sign-and-push-cache
         with:

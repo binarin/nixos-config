@@ -592,12 +592,14 @@ def eval_query_cmd(
 
 @ci_app.command("matrix")
 def ci_matrix_cmd():
-    """Output JSON array of the CI matrix's entries.
+    """Output JSON array of the CI matrix's entries, as {"name", "label"}.
 
-    The names of the flake's ciMatrix.x86_64-linux (common's lib.ciMatrix):
-    deploy-<profile>-<node>, nixos-config-<name> (honouring ci.doBuild),
-    home-config-<name>, package-<name>, devshell-<name>,
-    system-config-<name> and test-<name>.
+    The flake's ciMatrixLabels.x86_64-linux (common's lib.ciMatrixLabels):
+    each entry of ciMatrix.x86_64-linux by name, as deploy-<profile>-<node>,
+    nixos-config-<name> (honouring ci.doBuild), home-config-<name>,
+    package-<name>, devshell-<name>, system-config-<name> and test-<name>,
+    and the short label that titles its job: d:<profile>:<node>, c:<name>,
+    h:<name>, p:<name>, s:<name>, m:<name> and t:<name>.
     """
     ci.run_matrix()
 
