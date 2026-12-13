@@ -80,6 +80,7 @@ in
         net-tools # netstat
         dysk
         inputs'.common.packages.nix-store-edit
+        inputs'.common.packages.tramp-rpc-server
         bpftrace
       ];
 

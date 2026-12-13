@@ -2,6 +2,7 @@
   self,
   config,
   lib,
+  inputs,
   ...
 }:
 let
@@ -44,11 +45,16 @@ in
     {
       config,
       lib,
+      pkgs,
       modulesPath,
       ...
     }:
     {
       key = "nixos-config.modules.nixos.nixos-base";
+
+      environment.systemPackages = [
+        inputs.common.packages.${pkgs.stdenv.hostPlatform.system}.tramp-rpc-server
+      ];
 
       # clan.core.enableRecommendedDefaults is true by default and adds
       # gitMinimal + dnsutils + tcpdump + curl + jq + htop + nixos-facter to

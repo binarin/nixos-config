@@ -88,8 +88,6 @@ in
 
       environment.systemPackages = with pkgs; [
         git
-
-        tramp-rpc-server
         ripgrep
 
         gopass
