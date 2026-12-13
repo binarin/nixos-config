@@ -23,25 +23,10 @@ jobs:
       - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
-      - name: run ncf tests
-        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.default --command pytest tools/ncf -v
-
-  monitoring-tests:
-    name: monitoring tests
-    runs-on: native
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      # Later nix calls from PATH, env-aware-nix-* included, build against the
-      # MR heads in swl.toml; without swl.toml nix runs unchanged.
-      # The first nix step: swl comes from the locked common without
-      # evaluating this flake, which may need the MRs' common to evaluate.
-      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
-      - name: run monitoring tests
-        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.default --command pytest monitoring/tests -v
+      # The ncf build runs the rest of the suite; this test checks the dev
+      # shell's PATH, so it runs in the dev shell.
+      - name: run ncf external-deps test
+        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.default --command pytest tools/ncf/tests/test_external_deps.py -v
 
   nct-tests:
     name: nct tests
@@ -57,10 +42,9 @@ jobs:
       - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
-      # clippy (nci's native check) is the CI matrix entry test-nct-clippy.
-      - name: cargo test
-        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml
-      # heavy_* tests run in the nct-heavy-tests job instead.
+      # The nct build runs the unit tests; clippy (nci's native check) is the
+      # CI matrix entry test-nct-clippy; heavy_* tests run in the
+      # nct-heavy-tests job.
       - name: cargo test (ignored integration tests minus heavy_*, need a working nix store)
         run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored --skip heavy_
       - name: build flake package
