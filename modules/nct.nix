@@ -19,15 +19,9 @@ in
       nctRelease = nciOut.packages.release;
     in
     {
-      nci.projects."nct" = {
-        path = selfLib.dir' "tools/nct";
-        # nci's default profiles, but the release build without its tests:
-        # they run in tests.nct-test.
-        profiles = {
-          dev = { };
-          release.runTests = false;
-        };
-      };
+      # nci's default profiles: the release build runs nct's unit tests (nct
+      # has no library and no integration tests in tests/).
+      nci.projects."nct".path = selfLib.dir' "tools/nct";
 
       nci.crates."nct" = {
         export = true;
@@ -66,11 +60,11 @@ in
             --prefix PATH : ${lib.makeBinPath [ pkgs.libguestfs-with-appliance ]}
         '';
 
-      # Expose nci's native clippy / check outputs as tests, built with
-      # the same toolchain nci uses for the package (avoids the rustc/clippy
-      # version skew you'd hit by adding pkgs.clippy to the dev shell).
+      # Expose nci's native clippy output as a test, built with the same
+      # toolchain nci uses for the package (avoids the rustc/clippy version
+      # skew you'd hit by adding pkgs.clippy to the dev shell). The package's
+      # build runs the unit tests.
       tests.nct-clippy = nciOut.clippy;
-      tests.nct-test = nciOut.check;
 
       devShells.nct = nciOut.devShell.overrideAttrs (old: {
         # nci's dev shell already adds the full Rust toolchain from its

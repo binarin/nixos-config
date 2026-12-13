@@ -52,11 +52,10 @@ build out of the box.
 ## Build
 
 ```sh
-nix build ../../#nct           # flake-level package (release profile, no tests)
+nix build ../../#nct           # flake-level package (release profile, runs the unit tests)
 
-# native nci outputs (built with the same toolchain as the package):
+# nci's native clippy (built with the same toolchain as the package):
 nix build ../../#legacyPackages.x86_64-linux.tests.nct-clippy
-nix build ../../#legacyPackages.x86_64-linux.tests.nct-test
 ```
 
 ## How it's wired (flake side)
@@ -70,9 +69,8 @@ nix build ../../#legacyPackages.x86_64-linux.tests.nct-test
 - configures `nci.projects."nct"` / `nci.crates."nct"`, importing
   `nciBuildConfig` into **both** `drvConfig` and `depsDrvConfig` (the
   `*-sys` crates run `build.rs` during the deps build) and using `clangStdenv`
-  so bindgen finds compiler headers, and builds the release profile without
-  its tests,
-- exposes `packages.nct`, the `nct-clippy` / `nct-test` tests, and the
-  `devShells.nct`.
+  so bindgen finds compiler headers; the release profile's build runs the
+  unit tests,
+- exposes `packages.nct`, the `nct-clippy` test, and the `devShells.nct`.
 
 See `todo/nct.org` (Stages 0–3) for the full design history.
