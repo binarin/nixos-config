@@ -133,6 +133,11 @@
           };
         };
 
+        # /tmp ages out after a day, not NixOS's 10 (systemd's tmp.conf), so
+        # what CI and its tools leave there does not fill /. A rule here wins
+        # over tmp.conf's line for /tmp; systemd-tmpfiles-clean runs daily.
+        systemd.tmpfiles.rules = [ "q /tmp 1777 root root 1d" ];
+
         # Builder access stays restricted: no universal login keys and no
         # unrestricted default principal.
         swanLake.sshTrust.accounts.nix-remote-builder = {

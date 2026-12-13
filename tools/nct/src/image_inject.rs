@@ -126,9 +126,9 @@ pub fn inject_age_key(image: &Path, dest: &str, key: &str) -> Result<PathBuf> {
     }
 
     // Persist the injected image to a stable path outside the tempdir (which
-    // is about to drop + delete its contents). A named tempfile keeps it
-    // 0600-ish and auto-cleaned if the caller forgets, but the caller
-    // (provision-pve) rsyncs it onward and removes it explicitly.
+    // is about to drop + delete its contents). The named tempfile only picks
+    // a unique path: it is `.keep()`-ed below, so nothing removes it
+    // automatically and the caller owns the file and its removal.
     let persisted = tempfile::Builder::new()
         .prefix("nct-injected-")
         .suffix(".qcow2")
@@ -269,8 +269,9 @@ mod tests {
     /// and verify it lands at the right path with the right contents + perms.
     /// Ignored by default (needs nix + libguestfs-with-appliance on PATH +
     /// network for any git deps). Heavy tests carry the `heavy_` prefix: the
-    /// `nct-tests` CI job skips them and they run in their own CI job,
-    /// `nct-heavy-tests`. Run locally via `cargo test -- --ignored heavy_`.
+    /// `nct-tests` CI job skips them and they run nightly in
+    /// `.forgejo/workflows/nightly-heavy.yaml`. Run locally via
+    /// `cargo test -- --ignored heavy_`.
     #[test]
     #[ignore]
     fn heavy_inject_into_real_cloud_image() {
@@ -292,8 +293,12 @@ mod tests {
 
         // 2. Inject.
         let dest = "/var/lib/sops-nix/key.txt".to_string();
-        let injected =
-            super::inject_age_key(&img, &dest, "AGE-SECRET-KEY-1INTEGRATIONTEST").expect("inject");
+        // The guard removes the injected image (about the size of the cloud
+        // image) when the test ends, also when an assertion below panics.
+        let injected = tempfile::TempPath::try_from_path(
+            super::inject_age_key(&img, &dest, "AGE-SECRET-KEY-1INTEGRATIONTEST").expect("inject"),
+        )
+        .expect("guard for the injected image");
         assert!(injected.exists(), "injected image missing");
 
         // 3. Re-open and verify contents + perms via guestfish directly.
@@ -317,8 +322,5 @@ mod tests {
         )
         .expect("lstat");
         assert!(perms.contains("mode: 33152"), "perms not 0600: {perms}");
-
-        // cleanup
-        std::fs::remove_file(&injected).ok();
     }
 }

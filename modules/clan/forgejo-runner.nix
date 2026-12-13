@@ -123,6 +123,12 @@
                   s3cmd
                 ];
 
+                stateDirOf = r: "/var/lib/${instanceName}/${r.displayName}";
+                # The daemon's TMPDIR, inherited by every job it runs: job
+                # temp files (nix develop's nix-shell.*, which it never
+                # removes, and anything a killed job leaves) stay off /tmp.
+                tmpDirOf = r: "${stateDirOf r}/tmp";
+
                 mkDaemon =
                   r:
                   let
@@ -149,6 +155,34 @@
                       # todo/forgejo-runner-action-cache-race.org.
                       host.workdir_parent = "/var/lib/${instanceName}/${r.displayName}/act";
                     };
+                    # Capacity is 1, so before the daemon starts none of its
+                    # jobs runs: empty its TMPDIR and remove the job
+                    # directories (16 hex digits, act/run_context.go) that a
+                    # killed daemon left under act/. The action clones in
+                    # act/<2 hex digits>/, act/tool_cache, actcache, the
+                    # gcroots and $HOME/.cache stay. chmod first: a job may
+                    # leave read-only trees (copies from the store). What
+                    # cannot be removed (a container's root-owned files) is
+                    # reported and left, so that the daemon still starts.
+                    cleanScript = pkgs.writeShellScript "forgejo-runner-${r.ident}-clean" ''
+                      set -euo pipefail
+                      shopt -s nullglob
+                      remove() {
+                        chmod -R u+w -- "$1" 2>/dev/null || true
+                        rm -rf -- "$1" || echo "could not remove all of $1" >&2
+                      }
+                      for job in ${stateDirOf r}/act/*/; do
+                        job=''${job%/}
+                        if [[ ''${job##*/} =~ ^[0-9a-f]{16}$ ]]; then
+                          remove "$job"
+                        fi
+                      done
+                      if [[ -e ${tmpDirOf r} ]]; then
+                        remove ${tmpDirOf r}
+                      fi
+                      mkdir -p -- ${tmpDirOf r}
+                      chmod 0700 -- ${tmpDirOf r}
+                    '';
                     startScript = pkgs.writeShellScript "forgejo-runner-${r.ident}-start" ''
                       set -euo pipefail
                       secret=$(cat "$CREDENTIALS_DIRECTORY/token")
@@ -183,6 +217,7 @@
                       # $HOME/.cache and $HOME/.config. NB: this does not reach tools
                       # run inside Bazel action sandboxes — those need --action_env.
                       DOCKER_HOST = "unix:///run/podman/podman.sock";
+                      TMPDIR = tmpDirOf r;
                     }
                     // settings.environment;
                     path = [ pkgs.coreutils ] ++ baseTools ++ settings.hostPackages;
@@ -194,6 +229,7 @@
                       WorkingDirectory = "/var/lib/${instanceName}/${r.displayName}";
                       SupplementaryGroups = settings.supplementaryGroups;
                       LoadCredential = [ "token:${secretPath}" ];
+                      ExecStartPre = cleanScript;
                       ExecStart = startScript;
                       Restart = "on-failure";
                       RestartSec = 5;
@@ -217,7 +253,10 @@
 
                 systemd.tmpfiles.rules = [
                   "d /var/lib/${instanceName} 0750 ${instanceName} ${instanceName} -"
-                ];
+                ]
+                # Ages out what a long-running daemon's jobs leave in its
+                # TMPDIR; ExecStartPre creates the directory.
+                ++ map (r: "e ${tmpDirOf r} - - - 1d") runners;
 
                 systemd.services = lib.listToAttrs (map mkDaemon runners);
               };
