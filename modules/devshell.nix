@@ -192,6 +192,8 @@
           [
             self'.formatter
             self'.packages.common-workflow
+            # The locked common's swl; in a swl workspace that overrides
+            # common, the swl of its common checkout.
             inputs'.common.packages.swl
             pre-commit
             rsync
