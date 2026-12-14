@@ -36,6 +36,66 @@ in
     roles.server.machines.forgejo.settings.scope = "binarin";
   };
 
+  perSystem =
+    { pkgs, ... }:
+    let
+      forgejo = self.nixosConfigurations.forgejo.config;
+      caddy = forgejo.services.caddy;
+      failures =
+        lib.optional (!caddy.enable) "Caddy is off"
+        ++ lib.optional (
+          lib.attrNames caddy.virtualHosts != [ "forgejo.lynx-lizard.ts.net" ]
+          || caddy.virtualHosts."forgejo.lynx-lizard.ts.net".listenAddresses != [ "192.168.2.3" ]
+        ) "Caddy's sites are ${builtins.toJSON (lib.mapAttrs (_: v: v.listenAddresses) caddy.virtualHosts)}"
+        ++ lib.optional (
+          forgejo.services.tailscale.permitCertUid != caddy.user
+        ) "tailscaled lets ${builtins.toJSON forgejo.services.tailscale.permitCertUid} fetch certificates, not Caddy"
+        ++ lib.optional (forgejo.services.tailscale.serve.enable) "tailscale serve is managed"
+        ++ lib.optional (
+          lib.elem 443 forgejo.networking.firewall.allowedTCPPorts
+          || forgejo.networking.firewall.interfaces != { }
+        ) "443 is open beyond the agents slice"
+        ++ lib.optional (
+          !lib.elem "iptables -A nixos-fw -p tcp -s 10.142.16.0/24 -d 192.168.2.3 --dport 443 -j nixos-fw-accept" (
+            lib.splitString "\n" forgejo.networking.firewall.extraCommands
+          )
+        ) "the firewall does not let the agents slice to 192.168.2.3:443";
+    in
+    {
+      ciMatrixSystems = [ "test-forgejo-lan-https" ];
+
+      # Forgejo's HTTPS on its home LAN address, for swan-lake's agents
+      # slice: Caddy's adapted configuration listens on 192.168.2.3:443
+      # alone, takes the certificate from tailscaled, which lets Caddy
+      # fetch it, and proxies to Forgejo's HTTP; the firewall opens 443 to
+      # the slice alone; tailscale serve is left as it is.
+      tests.forgejo-lan-https =
+        assert lib.assertMsg (failures == [ ]) "forgejo-lan-https: ${lib.concatStringsSep "; " failures}";
+        pkgs.runCommand "forgejo-lan-https"
+          {
+            nativeBuildInputs = [
+              caddy.package
+              pkgs.jq
+            ];
+          }
+          ''
+            HOME=$TMPDIR caddy adapt --config ${caddy.configFile} --adapter caddyfile >caddy.json
+            jq -e '
+              [.apps.http.servers[].listen[]] == ["192.168.2.3:443"]
+              and ([.apps.http.servers[].automatic_https.disable_redirects] | all)
+              and .apps.tls.automation.policies
+                == [{subjects: ["forgejo.lynx-lizard.ts.net"], get_certificate: [{via: "tailscale"}]}]
+              and ([.. | objects | select(.handler? == "reverse_proxy") | .upstreams[].dial]
+                == ["127.0.0.1:3000"])
+            ' caddy.json || {
+              cat caddy.json >&2
+              echo "forgejo-lan-https: Caddy's configuration is not the expected one" >&2
+              exit 1
+            }
+            touch $out
+          '';
+    };
+
   flake.nixosConfigurations.forgejo = lib.mkForce (
     self.clan.nixosConfigurations.forgejo.extendModules {
       specialArgs.inventoryHostName = "forgejo";
@@ -49,6 +109,11 @@ in
       pkgs,
       ...
     }:
+    let
+      lanAddress = config.inventory.hostIpAllocation.home.primary.address;
+      # swan-lake's agents slice of its servers VLAN.
+      agentsSlice = "10.142.16.0/24";
+    in
     {
       key = "nixos-config.modules.nixos.forgejo-configuration";
       imports = [
@@ -169,6 +234,35 @@ in
             };
           };
         };
+
+        # The web UI and the API on the home LAN address too, for swan-lake's
+        # agent host focalor (its machines/focalor.nix, ADR-0016), which maps
+        # ROOT_URL's name to this address: Caddy listens there alone, with
+        # that name's certificate from the local tailscaled, and proxies to
+        # Forgejo's HTTP. The firewall lets only swan-lake's agents slice
+        # (its inventory/networks/servers.toml) reach it; the router lets
+        # only focalor through. The SaaS tailnet's `tailscale serve` stays as
+        # it is.
+        services.caddy = {
+          enable = true;
+          # No HTTP listener for redirects: only the address's 443.
+          globalConfig = ''
+            auto_https disable_redirects
+          '';
+          virtualHosts.${config.services.forgejo.settings.server.DOMAIN} = {
+            listenAddresses = [ lanAddress ];
+            extraConfig = ''
+              tls {
+                get_certificate tailscale
+              }
+              reverse_proxy http://${config.services.forgejo.settings.server.HTTP_ADDR}:${toString config.services.forgejo.settings.server.HTTP_PORT}
+            '';
+          };
+        };
+        services.tailscale.permitCertUid = config.services.caddy.user;
+        networking.firewall.extraCommands = ''
+          iptables -A nixos-fw -p tcp -s ${agentsSlice} -d ${lanAddress} --dport 443 -j nixos-fw-accept
+        '';
 
         services.openssh.extraConfig = ''
           Match User git
