@@ -1,11 +1,60 @@
-{ self, ... }:
+{ inputs, self, ... }:
 {
   # The pi agent's settings, linked from this checkout. Goes beside common's
   # ai-tools.
   flake.homeModules.pi-agent-config =
-    { ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      # pi-web-access resolves a "!" key source by running it; the keys stay
+      # in pi's auth.json (/login). -e fails on a missing key instead of
+      # sending "null".
+      authJsonKey =
+        provider:
+        "!${lib.getExe pkgs.jq} -er .${provider}.key ${lib.escapeShellArg "${config.home.homeDirectory}/.pi/agent/auth.json"}";
+    in
     {
       key = "nixos-config.modules.home.pi-agent-config";
+
+      # Declares swanLake.pi.agentJsonOverrides.
+      imports = [ inputs.common.homeModules.pi-coding-agent ];
+
+      # pi-web-access's search providers. The file stays writable for
+      # /curator; a saved provider would override searchRouting, so it is
+      # deleted. A missing key fails as "credential", which routing does not
+      # fall back on, so deepseek, whose key may be absent, goes last.
+      swanLake.pi.agentJsonOverrides."web-search.json" = {
+        overrides = {
+          webSearch.allowedProviders = [
+            "openai"
+            "deepseek"
+            "zai"
+          ];
+          searchRouting = {
+            providers = [
+              "openai"
+              "zai"
+              "deepseek"
+            ];
+            fallbackOn = [
+              "transient"
+              "quota"
+              "network"
+              "empty"
+            ];
+          };
+          deepseekApiKey = authJsonKey "deepseek";
+          zaiApiKey = authJsonKey "zai";
+        };
+        delete = [
+          "provider"
+          "searchProvider"
+        ];
+      };
 
       home.localCheckoutLinks.files = {
         ".pi/agent/models.json" = {
