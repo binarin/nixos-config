@@ -1,4 +1,4 @@
 {
   "redis": "7.4-alpine",
-  "nativelink": "v1.9.5"
+  "nativelink": "v1.10.0"
 }
