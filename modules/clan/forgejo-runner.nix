@@ -3,27 +3,38 @@
   flake.clan.modules.forgejo-runner =
     { lib, ... }:
     let
-      # --- identity helpers (instance-namespaced so multiple instances co-exist) ---
-      identOf =
-        instanceName: machine: idx:
-        "${instanceName}-${machine}-${toString idx}";
-      displayNameOf = machine: idx: if idx == 1 then machine else "${machine}-${toString idx}";
-      genNameOf =
-        instanceName: machine: idx:
-        "forgejo-runner-${identOf instanceName machine idx}";
       registerUnitOf = ident: "forgejo-register-${ident}";
       daemonUnitOf = ident: "forgejo-runner-${ident}";
 
       # One runner-role machine's settings -> flat list of runner descriptors.
       runnersForMachine =
         instanceName: machine: settings:
-        map (idx: {
-          inherit idx machine instanceName;
-          ident = identOf instanceName machine idx;
-          displayName = displayNameOf machine idx;
-          genName = genNameOf instanceName machine idx;
-          inherit (settings) labels url;
-        }) (lib.range 1 settings.count);
+        let
+          mkRunner =
+            suffix: displayName: labels: evalOnly:
+            let
+              ident = "${instanceName}-${machine}-${suffix}";
+            in
+            {
+              inherit
+                ident
+                displayName
+                labels
+                evalOnly
+                ;
+              genName = daemonUnitOf ident;
+              inherit (settings) url;
+            };
+        in
+        map (
+          idx:
+          mkRunner (toString idx) (
+            if idx == 1 then machine else "${machine}-${toString idx}"
+          ) settings.labels false
+        ) (lib.range 1 settings.count)
+        ++ lib.optional settings.evalRunner.enable (
+          mkRunner "eval" "${machine}-eval" [ "nix-eval:host" ] true
+        );
 
       # All runners across all runner-role machines of one instance (server view).
       runnersForInstance =
@@ -39,9 +50,10 @@
       manifest.name = "nixos-config-forgejo-runner";
       manifest.description = "Provision owner-scoped Forgejo Actions runners via the shared-secret (idempotent) registration flow";
       manifest.readme = ''
-        A Forgejo host (`server` role) pre-registers a runner per (`runner`-role
-        machine, index) using `forgejo-cli actions register --secret-file …
-        --scope <owner>`, idempotent because the runner UUID is derived from the
+        A Forgejo host (`server` role) pre-registers the numbered runners and
+        optional `-eval` runner for each `runner`-role machine using
+        `forgejo-cli actions register --secret-file … --scope <owner>`,
+        idempotent because the runner UUID is derived from the
         secret. Each builder host (`runner` role) runs `forgejo-runner daemon`
         directly with that UUID + shared secret — no registration-token exchange,
         no `.runner` file, nothing deprecated. The secret is one `share = true`
@@ -60,8 +72,9 @@
               count = lib.mkOption {
                 type = lib.types.ints.positive;
                 default = 1;
-                description = "Number of forgejo-runner daemon instances on this host.";
+                description = "Number of numbered forgejo-runner daemon instances on this host.";
               };
+              evalRunner.enable = lib.mkEnableOption "an additional capacity-one runner selected only by nix-eval";
               labels = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ "native:host" ];
@@ -122,6 +135,17 @@
                   podman
                   s3cmd
                 ];
+
+                determinateNixFlake = builtins.getFlake "github:DeterminateSystems/nix-src/c767ae7a4446ed6ab469bd44b3850ea11bb91bb2";
+                determinateNix = determinateNixFlake.packages.${pkgs.stdenv.hostPlatform.system}.nix;
+                # Expose only the alias, leaving the stock nix on PATH and its daemon in place.
+                determinateNixClient =
+                  assert lib.assertMsg (
+                    determinateNix.outPath == "/nix/store/0g47q8322lpyygni5i04z4ax7hn9sa85-determinate-nix-3.25.0"
+                  ) "The eval runner requires the official x86_64-linux Determinate Nix 3.25.0 package output";
+                  pkgs.writeShellScriptBin "determinate-nix" ''
+                    exec ${lib.getExe' determinateNix "nix"} "$@"
+                  '';
 
                 stateDirOf = r: "/var/lib/${instanceName}/${r.displayName}";
                 # The daemon's TMPDIR, inherited by every job it runs: job
@@ -220,7 +244,12 @@
                       TMPDIR = tmpDirOf r;
                     }
                     // settings.environment;
-                    path = [ pkgs.coreutils ] ++ baseTools ++ settings.hostPackages;
+                    path = [
+                      pkgs.coreutils
+                    ]
+                    ++ baseTools
+                    ++ settings.hostPackages
+                    ++ lib.optional r.evalOnly determinateNixClient;
                     serviceConfig = {
                       Type = "simple";
                       User = instanceName;
@@ -233,6 +262,11 @@
                       ExecStart = startScript;
                       Restart = "on-failure";
                       RestartSec = 5;
+                    }
+                    # Limits cover this daemon and its job processes, not the Nix daemon.
+                    // lib.optionalAttrs r.evalOnly {
+                      MemoryHigh = "12G";
+                      MemoryMax = "16G";
                     };
                   };
               in
@@ -415,8 +449,11 @@
                   }
                 );
 
-              # Serialize register oneshots (sqlite single-writer). Stable order by ident.
-              orderedIdents = map (r: r.ident) (lib.sort (a: b: a.ident < b.ident) allRunners);
+              # Serialize register oneshots (sqlite single-writer) without changing
+              # existing predecessors: numbered runners first, then eval runners.
+              orderedIdents = map (r: r.ident) (
+                lib.sort (a: b: if a.evalOnly == b.evalOnly then a.ident < b.ident else !a.evalOnly) allRunners
+              );
               serialAfter = lib.listToAttrs (
                 lib.imap0 (
                   i: ident:

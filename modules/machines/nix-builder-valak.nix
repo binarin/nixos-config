@@ -32,6 +32,7 @@ in
 
   clan.inventory.instances.forgejo-runner.roles.runner.machines.nix-builder-valak.settings = {
     count = 3;
+    evalRunner.enable = true;
     hostPackages = [
       inputs.niks3.packages.x86_64-linux.niks3
       self.packages.${system}.ci-gcroot
