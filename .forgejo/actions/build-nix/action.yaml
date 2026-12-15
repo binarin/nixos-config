@@ -9,6 +9,10 @@ inputs:
     description: 'Path to write extracted store paths for caching'
     required: false
     default: ''
+  manifest-diagnostic:
+    description: 'Log timings of the unchanged build phases for the one-off PR manifest diagnostic'
+    required: false
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -17,12 +21,29 @@ runs:
       env:
         CONFIG_NAME: ${{ inputs.config }}
         PATHS_FILE: ${{ inputs.paths-file }}
+        MANIFEST_DIAGNOSTIC: ${{ inputs.manifest-diagnostic }}
       run: |
-        BUILD_PATH=$(nix run .#env-aware-nix-run -- .#ncf -- ci build-path "$CONFIG_NAME")
-        GCROOT_NAME=$(nix run .#env-aware-nix-run -- .#ncf -- ci expand-matrix-entry "$CONFIG_NAME")
+        if [[ "$MANIFEST_DIAGNOSTIC" == true ]]; then
+          DIAGNOSTIC_NAME=$(jq -cn --arg name "$CONFIG_NAME" '$name') || DIAGNOSTIC_NAME=null
+        fi
+        run_phase() {
+          local phase=$1
+          shift
+          if [[ "$MANIFEST_DIAGNOSTIC" != true ]]; then
+            "$@"
+            return
+          fi
+          local start=${EPOCHREALTIME//[!0-9]/} rc=0
+          "$@" || rc=$?
+          printf 'CI_MANIFEST_DIAG {"event":"phase","name":%s,"phase":"%s","elapsed_ms":%d,"exit_code":%d}\n' \
+            "$DIAGNOSTIC_NAME" "$phase" "$(( (${EPOCHREALTIME//[!0-9]/} - start) / 1000 ))" "$rc" >&2 || :
+          return "$rc"
+        }
+        BUILD_PATH=$(run_phase build_path nix run .#env-aware-nix-run -- .#ncf -- ci build-path "$CONFIG_NAME")
+        GCROOT_NAME=$(run_phase expand_matrix_entry nix run .#env-aware-nix-run -- .#ncf -- ci expand-matrix-entry "$CONFIG_NAME")
 
         # Run the build, its out-link a GC root on this builder (tools/ci-gcroot)
-        STORE_PATH=$(nix run .#ci-gcroot -- build "$BUILD_PATH" --name "$GCROOT_NAME" --print-out-paths)
+        STORE_PATH=$(run_phase rooted_build nix run .#ci-gcroot -- build "$BUILD_PATH" --name "$GCROOT_NAME" --print-out-paths)
 
         # A system's closure must not hold the flake's own source (common's
         # check-no-flake-source-leak resolves a deploy-rs profile to its

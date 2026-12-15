@@ -14,6 +14,7 @@ jobs:
     runs-on: native
     outputs:
       configurations: ${{ steps.define.outputs.configurations }}
+      manifest_uploaded: ${{ steps.manifest_upload.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +34,24 @@ jobs:
         run: |
           echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"
           cat "$FORGEJO_OUTPUT"
+      - name: Generate PR diagnostic manifest
+        id: manifest
+        continue-on-error: true
+        env:
+          MATRIX_JSON: ${{ steps.define.outputs.configurations }}
+        shell: bash
+        run: |
+          bash .forgejo/scripts/pr-matrix-manifest.sh generate "$RUNNER_TEMP/pr-matrix-manifest.json" <<< "$MATRIX_JSON"
+      - name: Upload PR diagnostic manifest
+        id: manifest_upload
+        if: steps.manifest.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v3
+        with:
+          name: pr-matrix-manifest
+          path: ${{ runner.temp }}/pr-matrix-manifest.json
+          if-no-files-found: error
+          retention-days: 1
 
   nix-build:
     # Titled by the entry's short label; the steps use its name.
@@ -55,6 +74,21 @@ jobs:
       - uses: ./.forgejo/actions/fake-unlock
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
+      - name: Download PR diagnostic manifest
+        id: manifest_download
+        if: needs.define-matrix.outputs.manifest_uploaded == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v3
+        with:
+          name: pr-matrix-manifest
+          path: ${{ runner.temp }}
+      - name: Probe manifest output validity on this runner
+        if: steps.manifest_download.outcome == 'success'
+        continue-on-error: true
+        env:
+          CONFIG_NAME: ${{ matrix.config.name }}
+        run: bash .forgejo/scripts/pr-matrix-manifest.sh probe "$RUNNER_TEMP/pr-matrix-manifest.json" "$CONFIG_NAME"
       - uses: ./.forgejo/actions/build-nix
         with:
           config: ${{ matrix.config.name }}
+          manifest-diagnostic: 'true'
