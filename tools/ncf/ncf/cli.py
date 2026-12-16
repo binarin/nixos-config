@@ -619,12 +619,18 @@ def ci_fake_unlock_cmd():
 
 
 @ci_app.command("verify-pr-fixture")
-def ci_verify_pr_fixture_cmd(commit: str, source: Path | None = None):
+def ci_verify_pr_fixture_cmd(
+    commit: str,
+    source: Path | None = None,
+    stacked: bool = typer.Option(
+        False, help="Require an unchanged committed swl.toml."
+    ),
+):
     """Prove the fake unlock for the nixos-config PR matrix gate; write nothing."""
     from .commands.pr_fixture import UnverifiedFixture, verify_pr_fixture
 
     try:
-        print(verify_pr_fixture(commit, source))
+        print(verify_pr_fixture(commit, source, stacked=stacked))
     except (UnverifiedFixture, OSError, ValueError, KeyError) as exc:
         reason = (
             str(exc)

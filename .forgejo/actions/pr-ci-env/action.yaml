@@ -1,0 +1,67 @@
+name: PR CI env
+description: Install frozen swl wrappers for a stacked PR before fake-unlock
+inputs:
+  capture-snapshot:
+    description: Resolve stacked inputs in the matrix producer only
+    default: 'false'
+  input-snapshot:
+    description: The producer snapshot for a matrix worker
+    default: ''
+outputs:
+  input-snapshot:
+    description: The compact snapshot produced for a stacked checkout
+    value: ${{ steps.setup.outputs.input-snapshot }}
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        CAPTURE_SNAPSHOT: ${{ inputs.capture-snapshot }}
+        SWL_INPUT_SNAPSHOT: ${{ inputs.input-snapshot }}
+      run: |
+        # Bootstrap from locked common, even when the snapshot overrides common.
+        swl_ci=(nix run --no-write-lock-file --inputs-from . common#swl -- ci)
+        manifest=$(git ls-tree HEAD -- swl.toml)
+        if [[ -z "$manifest" ]]; then
+          if [[ -e swl.toml || -L swl.toml || -n "$SWL_INPUT_SNAPSHOT" ]]; then
+            echo 'PR CI env: unexpected swl.toml or snapshot for an unstacked checkout' >&2
+            exit 1
+          fi
+          "${swl_ci[@]}" env
+          exit 0
+        fi
+        if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ || "$PR_HEAD_SHA" != "$(git rev-parse --verify HEAD)" ]]; then
+          echo 'PR CI env: stacked checkout SHA mismatch' >&2
+          exit 1
+        fi
+        if [[ ( "$manifest" != '100644 blob '* && "$manifest" != '100755 blob '* ) || ! -f swl.toml || -L swl.toml ]] ||
+          ! git diff --cached --quiet HEAD -- swl.toml ||
+          [[ "$(git hash-object --no-filters -- swl.toml)" != "$(git rev-parse HEAD:swl.toml)" ]]; then
+          echo 'PR CI env: swl.toml must be a regular, unchanged file from the PR checkout' >&2
+          exit 1
+        fi
+        if [[ "$CAPTURE_SNAPSHOT" == true ]]; then
+          SWL_INPUT_SNAPSHOT=$("${swl_ci[@]}" snapshot)
+        fi
+        if [[ -z "$SWL_INPUT_SNAPSHOT" ]]; then
+          echo 'PR CI env: missing producer snapshot for stacked checkout' >&2
+          exit 1
+        fi
+        : "${GITHUB_PATH:?needed to activate the snapshot wrappers in later steps}"
+        printf '%s\n' "$SWL_INPUT_SNAPSHOT" | "${swl_ci[@]}" env --snapshot -
+        printf 'snapshot-bin=%s\n' "$(tail -n 1 "$GITHUB_PATH")" >> "$FORGEJO_OUTPUT"
+        if [[ "$CAPTURE_SNAPSHOT" == true ]]; then
+          printf 'input-snapshot=%s\n' "$SWL_INPUT_SNAPSHOT" >> "$FORGEJO_OUTPUT"
+        fi
+    - name: Require active snapshot wrapper for stacked PRs
+      shell: bash
+      env:
+        SNAPSHOT_BIN: ${{ steps.setup.outputs.snapshot-bin }}
+      run: |
+        if [[ -n "$SNAPSHOT_BIN" || -e swl.toml || -L swl.toml ]] &&
+          [[ -z "$SNAPSHOT_BIN" || "$(type -P nix)" != "$SNAPSHOT_BIN/nix" ]]; then
+          echo 'PR CI env: snapshot wrapper was not activated' >&2
+          exit 1
+        fi

@@ -36,7 +36,7 @@ def blob_id(data: bytes) -> bytes:
     return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest().encode()
 
 
-def fixture_tree(commit: str) -> dict[Path, tuple[bytes, bytes]]:
+def fixture_tree(commit: str, *, stacked: bool) -> dict[Path, tuple[bytes, bytes]]:
     """Derive the expected source from HEAD; the actual edited bytes aren't inputs."""
     tree = {}
     index = []
@@ -64,6 +64,12 @@ def fixture_tree(commit: str) -> dict[Path, tuple[bytes, bytes]]:
     require(sorted(index) == sorted(actual_index), "index differs from HEAD")
     for name in ("flake.nix", "flake.lock"):
         require(tree.get(Path(name), (None,))[0] == b"100644", "missing flake files")
+    manifest = Path("swl.toml")
+    if stacked:
+        require(
+            tree.get(manifest, (None,))[0] in (b"100644", b"100755"),
+            "missing regular committed swl.toml",
+        )
 
     args = ("check-attr", "--all", "-z", "--stdin")
     data = b"\0".join([*sorted(paths), b""])
@@ -77,7 +83,8 @@ def fixture_tree(commit: str) -> dict[Path, tuple[bytes, bytes]]:
     for path, attributes in by_path.items():
         mode, oid = tree[path]
         require(
-            attributes == {b"filter": b"git-crypt", b"diff": b"git-crypt"}
+            path != manifest
+            and attributes == {b"filter": b"git-crypt", b"diff": b"git-crypt"}
             and mode in (b"100644", b"100755")
             and git("cat-file", "blob", oid.decode()).startswith(b"\0GITCRYPT\0"),
             "unsupported fixture attributes or blob",
@@ -148,7 +155,9 @@ def verify_tree(root: Path, tree: dict[Path, tuple[bytes, bytes]], *, checkout: 
     return sorted(stamps.items())
 
 
-def verify_pr_fixture(commit: str, source: Path | None = None) -> str:
+def verify_pr_fixture(
+    commit: str, source: Path | None = None, *, stacked: bool = False
+) -> str:
     """Verify fixture/HEAD, returning an opaque local index/config change stamp."""
     require(re.fullmatch(r"[0-9a-f]{40}", commit) is not None, "invalid PR head")
     local_env = git("rev-parse", "--local-env-vars").decode().splitlines()
@@ -165,9 +174,10 @@ def verify_pr_fixture(commit: str, source: Path | None = None) -> str:
         "not the expected standalone PR checkout",
     )
     require(
-        not any(
+        (stacked or not os.path.lexists("swl.toml"))
+        and not any(
             os.path.lexists(path)
-            for path in ("swl.toml", ".git/info/attributes", ".git/info/grafts")
+            for path in (".git/info/attributes", ".git/info/grafts")
         )
         and not git("for-each-ref", "refs/replace"),
         "unsupported attributes, replacement refs or swl overlay",
@@ -195,7 +205,7 @@ def verify_pr_fixture(commit: str, source: Path | None = None) -> str:
         return hashlib.sha256(repr(fields).encode()).hexdigest()
 
     before = stamp()
-    tree = fixture_tree(commit)
+    tree = fixture_tree(commit, stacked=stacked)
     checkout = verify_tree(Path.cwd(), tree, checkout=True)
     if source is not None:
         require(
