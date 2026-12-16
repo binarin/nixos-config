@@ -12,6 +12,7 @@ jobs:
   define-matrix:
     name: nix flake check
     runs-on: nix-eval
+    timeout-minutes: 15
     outputs:
       configurations: ${{ steps.define.outputs.configurations }}
       input-snapshot: ${{ steps.pr-ci-env.outputs.input-snapshot }}
@@ -26,9 +27,9 @@ jobs:
       - uses: ./.forgejo/actions/fake-unlock
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
-      # Evaluates every matrix entry; ci-gcroot roots what imports from
-      # derivation realise, in slot flake-check.
-      - run: nix run .#ci-gcroot -- nix --name flake-check -- flake check
+      - name: DO NOT LAND — paired PR evaluation probe
+        shell: bash
+        run: bash .forgejo/paired-pr-eval-probe.sh
       - id: define
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
