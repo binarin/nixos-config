@@ -14,15 +14,15 @@ jobs:
     runs-on: nix-eval
     outputs:
       configurations: ${{ steps.define.outputs.configurations }}
+      input-snapshot: ${{ steps.pr-ci-env.outputs.input-snapshot }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-      # Later nix calls from PATH, env-aware-nix-* included, build against the
-      # MR heads in swl.toml; without swl.toml nix runs unchanged.
-      # The first nix step: swl comes from the locked common without
-      # evaluating this flake, which may need the MRs' common to evaluate.
-      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
+      - id: pr-ci-env
+        uses: ./.forgejo/actions/pr-ci-env
+        with:
+          capture-snapshot: 'true'
       - uses: ./.forgejo/actions/fake-unlock
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
@@ -32,24 +32,43 @@ jobs:
       - id: define
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SWL_INPUT_SNAPSHOT: ${{ steps.pr-ci-env.outputs.input-snapshot }}
         run: |
+          run_gate() (
+            args=(--nixos-config-pr-fixture)
+            if [[ -e swl.toml || -L swl.toml ]]; then
+              if [[ -z "$SWL_INPUT_SNAPSHOT" ]]; then
+                echo 'PR fixture gate: missing snapshot; cannot suppress jobs' >&2
+                exit 1
+              fi
+              snapshot_file=$(mktemp "${RUNNER_TEMP:?}/swl-snapshot.XXXXXX") || exit 1
+              trap 'rm -f -- "$snapshot_file"' EXIT
+              printf '%s\n' "$SWL_INPUT_SNAPSHOT" > "$snapshot_file" || exit 1
+              args+=(--swl-snapshot "$snapshot_file")
+            fi
+            locked=(--no-update-lock-file --no-write-lock-file)
+            # Keep the gate on locked common, not the common under test.
+            gate=$(nix build "${locked[@]}" --no-link --print-out-paths --inputs-from . common#ci-matrix-gate) || exit 1
+            ncf=$(nix build "${locked[@]}" --no-link --print-out-paths .#ncf) || exit 1
+            PATH="$ncf/bin:$PATH" "$gate/bin/ci-matrix-gate" "${args[@]}" "$PR_HEAD_SHA"
+          )
           original=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)
           configurations=$original
-          # A stack's workers build with input overrides. Never gate that matrix.
-          if [[ ! -e swl.toml && ! -L swl.toml ]]; then
-            locked=(--no-update-lock-file --no-write-lock-file)
-            if gate=$(nix build "${locked[@]}" --no-link --print-out-paths --inputs-from . common#ci-matrix-gate) &&
-               ncf=$(nix build "${locked[@]}" --no-link --print-out-paths .#ncf); then
-              if misses=$(PATH="$ncf/bin:$PATH" "$gate/bin/ci-matrix-gate" --nixos-config-pr-fixture "$PR_HEAD_SHA" <<< "$original"); then
-                configurations=$misses
-              elif [[ $? == 3 ]]; then
-                exit 3 # A confirmed source leak, not an unavailable optimization.
-              else
-                echo 'PR fixture gate unavailable; using the original matrix' >&2
-              fi
-            else
-              echo 'PR fixture gate could not be bootstrapped; using the original matrix' >&2
+          if misses=$(run_gate <<< "$original"); then
+            # Accept only an ordered subset of the original name/label pairs.
+            if ! configurations=$(jq -ces --argjson original "$original" '
+              .[0] as $misses
+              | if length == 1 and ($misses | type == "array")
+                  and $misses == [$original[] | select(. as $entry | $misses | index($entry) != null)]
+                then $misses else error("invalid matrix gate output") end
+            ' <<< "$misses"); then
+              echo 'PR fixture gate returned invalid misses; using the original matrix' >&2
+              configurations=$original
             fi
+          elif [[ $? == 3 ]]; then
+            exit 3 # A confirmed source leak, not an unavailable optimization.
+          else
+            echo 'PR fixture gate unavailable; using the original matrix' >&2
           fi
           echo "configurations=$configurations" >> "$FORGEJO_OUTPUT"
           cat "$FORGEJO_OUTPUT"
@@ -68,11 +87,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-      # Later nix calls from PATH, env-aware-nix-* included, build against the
-      # MR heads in swl.toml; without swl.toml nix runs unchanged.
-      # The first nix step: swl comes from the locked common without
-      # evaluating this flake, which may need the MRs' common to evaluate.
-      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
+      - uses: ./.forgejo/actions/pr-ci-env
+        with:
+          input-snapshot: ${{ needs.define-matrix.outputs.input-snapshot }}
       - uses: ./.forgejo/actions/fake-unlock
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
