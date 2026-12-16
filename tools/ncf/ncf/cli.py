@@ -1,6 +1,7 @@
 """Main CLI entry point for ncf."""
 
 import sys
+from pathlib import Path
 
 import typer
 from typer._completion_classes import completion_init
@@ -615,6 +616,23 @@ def ci_fake_unlock_cmd():
     - other files: simple text placeholder
     """
     ci.run_fake_unlock()
+
+
+@ci_app.command("verify-pr-fixture")
+def ci_verify_pr_fixture_cmd(commit: str, source: Path | None = None):
+    """Prove the fake unlock for the nixos-config PR matrix gate; write nothing."""
+    from .commands.pr_fixture import UnverifiedFixture, verify_pr_fixture
+
+    try:
+        print(verify_pr_fixture(commit, source))
+    except (UnverifiedFixture, OSError, ValueError, KeyError) as exc:
+        reason = (
+            str(exc)
+            if isinstance(exc, UnverifiedFixture)
+            else "local proof unavailable"
+        )
+        typer.echo(f"ncf: {reason}", err=True)
+        raise typer.Exit(1) from None
 
 
 @ci_app.command("build-path")
