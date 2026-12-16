@@ -11,7 +11,7 @@ jobs:
   # entry. The heavy tests run in heavy.yaml.
   define-matrix:
     name: nix flake check
-    runs-on: native
+    runs-on: nix-eval
     outputs:
       configurations: ${{ steps.define.outputs.configurations }}
     steps:
@@ -30,8 +30,28 @@ jobs:
       # derivation realise, in slot flake-check.
       - run: nix run .#ci-gcroot -- nix --name flake-check -- flake check
       - id: define
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"
+          original=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)
+          configurations=$original
+          # A stack's workers build with input overrides. Never gate that matrix.
+          if [[ ! -e swl.toml && ! -L swl.toml ]]; then
+            locked=(--no-update-lock-file --no-write-lock-file)
+            if gate=$(nix build "${locked[@]}" --no-link --print-out-paths --inputs-from . common#ci-matrix-gate) &&
+               ncf=$(nix build "${locked[@]}" --no-link --print-out-paths .#ncf); then
+              if misses=$(PATH="$ncf/bin:$PATH" "$gate/bin/ci-matrix-gate" --nixos-config-pr-fixture "$PR_HEAD_SHA" <<< "$original"); then
+                configurations=$misses
+              elif [[ $? == 3 ]]; then
+                exit 3 # A confirmed source leak, not an unavailable optimization.
+              else
+                echo 'PR fixture gate unavailable; using the original matrix' >&2
+              fi
+            else
+              echo 'PR fixture gate could not be bootstrapped; using the original matrix' >&2
+            fi
+          fi
+          echo "configurations=$configurations" >> "$FORGEJO_OUTPUT"
           cat "$FORGEJO_OUTPUT"
 
   nix-build:
@@ -39,6 +59,7 @@ jobs:
     name: ${{ matrix.config.label }}
     runs-on: native
     needs: define-matrix
+    if: ${{ needs.define-matrix.outputs.configurations != '[]' }}
     strategy:
       fail-fast: false
       matrix:
