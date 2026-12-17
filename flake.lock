@@ -201,11 +201,11 @@
         "zwanenzang": "zwanenzang"
       },
       "locked": {
-        "lastModified": 1797489395,
-        "narHash": "sha256-OboylQz6UEUaA/zAKuYMEnKw7Ymnz7uSGxxsYo5DOHg=",
+        "lastModified": 1797506196,
+        "narHash": "sha256-TQZrL8nk1ms5NBy5qmLmX8DZTUWhtNpeplClgBcZUl8=",
         "owner": "binarin",
         "repo": "swan-lake-common",
-        "rev": "1c3d300c2877066901b53e9cfd29e60206b756cb",
+        "rev": "71bd7018474a071062695d7399087bc3183667ce",
         "type": "github"
       },
       "original": {
