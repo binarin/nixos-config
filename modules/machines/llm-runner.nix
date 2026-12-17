@@ -319,6 +319,27 @@ in
         target = "8080";
       };
 
+      # Plain HTTP on the home LAN, for hosts off the tailnet (swan-lake's
+      # focalor). Unbuffered and with long timeouts, so that streamed
+      # completions flow as generated and slow ones are not cut off.
+      services.nginx.virtualHosts.llama-swap = {
+        default = true;
+        extraConfig = ''
+          client_max_body_size 64m;
+        '';
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:${toString config.services.llama-swap.port}";
+          recommendedProxySettings = true;
+          extraConfig = ''
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_read_timeout 900s;
+            proxy_send_timeout 900s;
+          '';
+        };
+      };
+      networking.firewall.allowedTCPPorts = [ 80 ];
+
       networking.hosts."${flakeConfig.inventory.ipAllocation.garage.home.primary.address}" = [
         "web.binarin.info"
       ];
