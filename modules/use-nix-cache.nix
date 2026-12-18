@@ -1,13 +1,11 @@
 { inputs, ... }:
 {
-  # common's use-nix-cache, with the niks3 cache on garage as its upstream.
+  # The public Nix cache that master CI fills through swan-lake's niks3-cache
+  # (.forgejo/workflows/cache.yaml), read from its Worker, before
+  # cache.nixos.org and with build fallback (common's personal-nix-cache).
   flake.nixosModules.use-nix-cache = {
     key = "nixos-config.modules.nixos.use-nix-cache";
-    imports = [ inputs.common.nixosModules.use-nix-cache ];
-    swanLake.personalNixCache = {
-      tsnetHost = "niks3-storage.lynx-lizard.ts.net";
-      homeNetUrl = "https://niks3-storage.home.binarin.info";
-      publicKey = "binarin-niks3-cache-1:m3JYEypT3iWb02SzKOgIwdqEyDLXk1XO4UTVYFTQWxM=";
-    };
+    imports = [ inputs.common.nixosModules.personal-nix-cache ];
+    swanLake.publicNixCache.publicKey = "binarin-swan-lake-nix-cache-1:LfnuW4y71r2/IOYIPL3NeLATsFPaiK+iWzZK8n5NE3M=";
   };
 }

@@ -1,5 +1,6 @@
 ---
-enable-openid-connect: true
+# Publishing to the Nix cache is cache.yaml's, from a locked checkout: these
+# jobs unlock git-crypt, so they get no OIDC token for the cache's writer.
 on:
   workflow_dispatch: {}
   push:
@@ -28,26 +29,7 @@ jobs:
       - run: nix run .#ci-gcroot -- nix --name flake-check -- flake check
       - id: define
         run: |
-          echo "$ACTIONS_ID_TOKEN_REQUEST_URL"
           echo "configurations=$(nix run .#env-aware-nix-run -- .#ncf -- ci matrix)" >> "$FORGEJO_OUTPUT"
-  cache-flake-inputs:
-    name: cache flake inputs
-    runs-on: native
-    steps:
-      - uses: actions/checkout@v4
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
-      - uses: ./.forgejo/actions/cache-flake-inputs
-        with:
-          paths-file: ${{ runner.temp }}/flake-inputs.paths
-      - uses: ./.forgejo/actions/sign-and-push-cache
-        with:
-          paths-file: ${{ runner.temp }}/flake-inputs.paths
-      - uses: actions/upload-artifact@v3
-        with:
-          name: cached-paths-flake-inputs
-          path: ${{ runner.temp }}/flake-inputs.paths
-          retention-days: 7
   nix-build:
     # Titled by the entry's short label; the steps use its name.
     name: ${{ matrix.config.label }}
@@ -66,38 +48,6 @@ jobs:
       - uses: ./.forgejo/actions/git-crypt-unlock
         with:
           git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
-      - name: get artifact name
-        id: artifact
-        run: |
-          echo "name=$(nix run .#env-aware-nix-run -- .#ncf -- ci expand-matrix-entry '${{ matrix.config.name }}')" >> "$FORGEJO_OUTPUT"
       - uses: ./.forgejo/actions/build-nix
         with:
           config: ${{ matrix.config.name }}
-          paths-file: ${{ runner.temp }}/${{ steps.artifact.outputs.name }}.paths
-      - uses: ./.forgejo/actions/sign-and-push-cache
-        with:
-          paths-file: ${{ runner.temp }}/${{ steps.artifact.outputs.name }}.paths
-      - uses: actions/upload-artifact@v3
-        with:
-          name: cached-paths-${{ steps.artifact.outputs.name }}
-          path: ${{ runner.temp }}/${{ steps.artifact.outputs.name }}.paths
-          retention-days: 7
-  collect-cached-paths:
-    name: collect all cached paths
-    runs-on: native
-    needs: nix-build
-    if: always()
-    steps:
-      - uses: actions/download-artifact@v3
-        with:
-          path: artifacts
-      - name: dedupe and combine paths
-        run: |
-          mkdir -p combined
-          find artifacts -name '*.paths' -exec cat {} \; | sort -u > combined/all-cached-paths.txt
-          echo "Total unique paths: $(wc -l < combined/all-cached-paths.txt)"
-      - uses: actions/upload-artifact@v3
-        with:
-          name: all-cached-paths
-          path: combined/all-cached-paths.txt
-          retention-days: 30
