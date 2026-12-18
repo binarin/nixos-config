@@ -322,6 +322,7 @@ in
       # Plain HTTP on the home LAN, for hosts off the tailnet (swan-lake's
       # focalor). Unbuffered and with long timeouts, so that streamed
       # completions flow as generated and slow ones are not cut off.
+      services.nginx.enable = true;
       services.nginx.virtualHosts.llama-swap = {
         default = true;
         extraConfig = ''

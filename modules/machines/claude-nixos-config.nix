@@ -44,8 +44,6 @@
         networking.hostName = "claude-nixos-config";
         networking.useNetworkd = true;
         nixos-config.qemu-guest.proxmox.network.inventoryNetwork = "guest";
-        # garage's home-net address is not reachable from the guest network.
-        swanLake.personalNixCache.useHomeNet = false;
         system.stateVersion = "25.11";
         swanLake.exportMetrics.enable = false;
         impermanence.enable = true;

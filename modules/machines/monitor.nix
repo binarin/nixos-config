@@ -325,56 +325,6 @@ in
                 groups = [
                   {
                     orgId = 1;
-                    name = "nix-cache";
-                    folder = "infra";
-                    interval = "1m";
-                    rules = [
-                      (vmAlertRule {
-                        uid = "nix-cache-primary-down";
-                        title = "nix cache primary upstream down";
-                        # 1 while the probe gets the primary upstream's /nix-cache-info.
-                        expr = ''max by (bhost) (nix_cache_upstream_ok{upstream="primary"})'';
-                        threshold = {
-                          type = "lt";
-                          params = [ 1 ];
-                        };
-                        for = "30m";
-                        summary = "{{ $labels.bhost }}: nix cache primary upstream down for 30m";
-                        description = ''
-                          The local nix cache proxy on {{ $labels.bhost }} gets no answer from its
-                          primary upstream (garage on the home net, or ts.net when useHomeNet is
-                          false); store path requests fall back to ts.net or fail with 502.
-                          On the host: curl -i http://niks3-storage.nix-cache:48080/.upstream-nix-cache-info
-                          and journalctl -u nginx -u nix-cache-upstream-probe (TLS errors, timeouts).
-                          On garage: caddy and garage running and reachable from the host, and the
-                          Tailscale cert of niks3-storage.lynx-lizard.ts.net that caddy gets from
-                          tailscaled (journalctl -u caddy -u tailscaled).
-                        '';
-                      })
-                      (vmAlertRule {
-                        uid = "nix-cache-probe-stale";
-                        title = "nix cache upstream probe stale";
-                        # Seconds since the probe last wrote its textfile; it runs every 5m.
-                        expr = "time() - max by (bhost) (nix_cache_upstream_probe_timestamp_seconds)";
-                        threshold = {
-                          type = "gt";
-                          params = [ 1500 ];
-                        };
-                        for = "5m";
-                        summary = "{{ $labels.bhost }}: nix cache upstream probe has not run for 30m";
-                        description = ''
-                          The nix cache upstream probe on {{ $labels.bhost }} last wrote its metric
-                          {{ printf "%.0f" $values.B.Value }}s ago, so the nix cache primary alert
-                          is blind there. On the host: systemctl status nix-cache-upstream-probe.timer
-                          nix-cache-upstream-probe.service, and whether
-                          /var/lib/prometheus-node-exporter-text-files/nix-cache-upstream.prom
-                          is replaced every 5 minutes.
-                        '';
-                      })
-                    ];
-                  }
-                  {
-                    orgId = 1;
                     name = "pve-memguard";
                     folder = "infra";
                     interval = "1m";
@@ -468,6 +418,13 @@ in
                       })
                     ];
                   }
+                ];
+                # The machines read the public cache directly, without the local
+                # proxy whose probe these rules watched; Grafana keeps provisioned
+                # rules that are only dropped from the file.
+                deleteRules = [
+                  { uid = "nix-cache-primary-down"; }
+                  { uid = "nix-cache-probe-stale"; }
                 ];
               };
               policies.settings = {
