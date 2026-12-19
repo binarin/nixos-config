@@ -410,6 +410,50 @@ class TestApply(FakeRootTestCase):
         self.fake.run("apply")
         self.assertEqual(self.fake.value(3000), 0)
 
+    def test_raise_only_never_lowers(self):
+        code, out, _err = self.fake.run("apply", "--raise-only")
+        self.assertEqual(code, 0)
+        # Below the positive target: raised, without a floor.
+        self.assertEqual([self.fake.value(pid) for pid in (1000, 1001, 1002, 1003)],
+                         [1000, 1000, 1000, 1000])
+        # Negative targets: 0 and 300 are left alone, only -900 is raised.
+        self.assertEqual([self.fake.value(pid) for pid in (2000, 2001, 2002)], [0, 300, -750])
+        self.assertEqual(self.fake.value(3000), 0)
+        self.assertIn("ct:101 -750: set 1 of 3 processes, 2 kept a higher value", out)
+        self.assertIn("vm:109 -300: set 0 of 1 processes, 1 kept a higher value", out)
+        self.assertEqual(out.splitlines()[-1], "changed: 4")
+        floors = {pid: floor for pid, _value, floor in self.fake.host.writes}
+        self.assertEqual(floors, {1000: False, 1001: False, 1002: False, 2002: True})
+        self.assertEqual(self.fake.run("apply", "--raise-only")[1].splitlines()[-1], "changed: 0")
+
+    def test_raise_only_check_mode_writes_nothing(self):
+        code, out, _err = self.fake.run("apply", "--raise-only", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("ct:123 1000: would set 3 of 4 processes", out)
+        self.assertEqual(out.splitlines()[-1], "changed: 4")
+        self.assertEqual(self.fake.host.writes, [])
+
+    def test_raise_only_after_apply_changes_nothing(self):
+        self.fake.run("apply")
+        self.fake.host.ct_process_writes(2001, 0)
+        self.assertEqual(self.fake.run("apply", "--raise-only")[1].splitlines()[-1], "changed: 0")
+        self.assertEqual(self.fake.value(2001), 0)
+
+    def test_quiet_prints_nothing_without_changes(self):
+        self.fake.run("apply")
+        for flags in ((), ("--raise-only",), ("--check",), ("--raise-only", "--check")):
+            self.assertEqual(self.fake.run("apply", "--quiet", *flags), (0, "", ""), flags)
+
+    def test_quiet_prints_only_changed_guests(self):
+        self.fake.run("apply")
+        self.fake.host.ct_process_writes(1001, 0)
+        expected = "ct:123 1000: %s 1 of 4 processes, 0 kept a higher value\nchanged: 1\n"
+        self.assertEqual(self.fake.run("apply", "--raise-only", "--quiet", "--check"),
+                         (0, expected % "would set", ""))
+        self.assertEqual(self.fake.run("apply", "--raise-only", "--quiet"),
+                         (0, expected % "set", ""))
+        self.assertEqual(self.fake.value(1001), 1000)
+
 
 class TestWriteOomScoreAdj(FakeRootTestCase):
     def test_gone(self):
