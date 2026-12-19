@@ -59,3 +59,27 @@
     argv: "{{ ['/usr/bin/python3', '-I', '/usr/local/sbin/pve-oom-priority', 'apply'] + (['--check'] if ansible_check_mode else []) }}"
   register: pve_oom_priority_apply
   changed_when: "pve_oom_priority_apply.stdout_lines[-1:] != ['changed: 0']"
+
+# Processes in CTs with a positive value may set themselves lower (no floor);
+# the timer raises them again. Installed after the tool it runs.
+- name: Install pve-oom-priority-raise systemd service
+  ansible.builtin.copy:
+    src: pve-oom-priority-raise.service
+    dest: /etc/systemd/system/pve-oom-priority-raise.service
+    mode: "0644"
+
+- name: Install pve-oom-priority-raise systemd timer
+  ansible.builtin.copy:
+    src: pve-oom-priority-raise.timer
+    dest: /etc/systemd/system/pve-oom-priority-raise.timer
+    mode: "0644"
+
+- name: Enable and start pve-oom-priority-raise timer
+  ansible.builtin.systemd:
+    name: pve-oom-priority-raise.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  # In check mode on the first deploy the units are not installed, so systemd
+  # cannot find them.
+  ignore_errors: "{{ ansible_check_mode }}"

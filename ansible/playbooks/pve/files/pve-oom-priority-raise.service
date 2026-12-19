@@ -1,0 +1,15 @@
+[Unit]
+Description=Raise processes of PVE guests below their oom_score_adj target
+# The tool imports the daemon and reads its kill order.
+ConditionPathExists=/usr/local/sbin/pve-memguard
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/pve-oom-priority apply --raise-only --quiet
+TimeoutStartSec=30s
+# It writes only /proc/<pid>/oom_score_adj; the capabilities it needs for
+# that (CAP_DAC_OVERRIDE, CAP_SYS_RESOURCE) are left alone.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
