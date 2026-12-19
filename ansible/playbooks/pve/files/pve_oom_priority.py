@@ -27,7 +27,8 @@ with a floor, a value >= 0 without one (CAP_SYS_RESOURCE is cleared from the
 effective set for the write): write_oom_score_adj(pid, value, floor) with
 floor = value < 0, used by every command. Without a floor, processes in a CT
 with a positive value can set themselves lower again (an engine's 0, user@'s
-+100); `apply` raises them when it runs.
++100); `apply` raises them when it runs, and the pve-oom-priority-raise timer
+runs `apply --raise-only --quiet` every minute.
 
 How the value reaches a guest:
 - CT: `sync` writes /etc/lxc/oom-priority/<id>.conf, pulled in by
@@ -41,20 +42,31 @@ How the value reaches a guest:
     The wrapper always exits 0, so it never blocks a start.
 - VM: the hookscript snippet calls `hook <vmid> post-start`, which writes the
   value to the kvm process.
-- Running guests: `apply` writes the value to their processes now.
+- Running guests: `apply` writes the value to their processes now. A
+  process above the target keeps its value; one at 0 or below gets the
+  target (see settled()), so plain `apply` also lowers a 0 in a CT with a
+  negative value. `apply --raise-only` writes only where the value is below
+  the target and never lowers; in a CT with a negative value the floor
+  keeps processes from going below, so in practice it raises only the
+  processes of CTs with a positive value.
 
 Commands:
   values                print guest, tier and value
   sync [--check]        write the include file of every CT
   include [--check] VMID...
                         add the lxc.include line to CT configs
-  apply [--check]       set the value on the processes of running guests
+  apply [--check] [--raise-only] [--quiet]
+                        set the value on the processes of running guests;
+                        --raise-only only raises values below the target;
+                        --quiet prints a guest line only if it changes
+                        something, and "changed: N" only if N > 0
   check                 verify all of the above; exit 1 on a problem
   hook VMID PHASE       qm hookscript entry; always exits 0
   lxc-start-host [NAME lxc start-host]
                         lxc.hook.start-host entry; always exits 0
 With --check nothing is changed and the output says what would be. sync,
-include and apply end with a line "changed: N" (with --check: would change).
+include and apply end with a line "changed: N" (with --check: would change),
+except `apply --quiet` with nothing to change, which prints nothing.
 """
 from __future__ import annotations
 
@@ -178,14 +190,15 @@ class Priorities:
 
 
 def settled(current, target):
-    """True if `apply` leaves a process at `current` alone.
+    """True if plain `apply` leaves a process at `current` alone.
 
     A process left at 0 or below the target gets the target; one that raised
     itself above the target (Docker, chromium at 300) keeps its value.
     Limitation: 0 is taken as "never set", because /proc does not show
     oom_score_adj_min. A process that sets itself to 0 on purpose in a CT
     with a negative value (allowed, 0 is above the floor) is set back to the
-    target by every `apply`, which then always reports a change.
+    target by every plain `apply`, which then always reports a change;
+    `apply --raise-only` does not use this rule and leaves it alone.
     """
     return current == target or (current > target and current != 0)
 
@@ -529,7 +542,7 @@ def running_guests(memguard, host):
     return result
 
 
-def cmd_apply(memguard, host, check, out):
+def cmd_apply(memguard, host, check, out, raise_only=False, quiet=False):
     priorities = load_priorities(memguard, host)
     changed = 0
     for guest, pids, _main in running_guests(memguard, host):
@@ -539,16 +552,18 @@ def cmd_apply(memguard, host, check, out):
             current = host.oom_score_adj(pid)
             if current is None:
                 continue
-            if settled(current, target):
+            if current >= target if raise_only else settled(current, target):
                 if current != target:
                     kept += 1
                 continue
             if check or host.write_oom_score_adj(pid, target, floor=target < 0):
                 written += 1
-        print("%s %d: %s %d of %d processes, %d kept a higher value" % (
-            guest, target, "would set" if check else "set", written, len(pids), kept), file=out)
+        if written or not quiet:
+            print("%s %d: %s %d of %d processes, %d kept a higher value" % (
+                guest, target, "would set" if check else "set", written, len(pids), kept), file=out)
         changed += written
-    print("changed: %d" % changed, file=out)
+    if changed or not quiet:
+        print("changed: %d" % changed, file=out)
     return 0
 
 
@@ -693,9 +708,14 @@ def parse_args(argv):
         prog="pve-oom-priority", description="Per-guest oom_score_adj from pve-memguard's kill order.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("values", help="print guest, tier and value")
-    for name, text in (("sync", "write the include file of every CT"),
-                       ("apply", "set the value on the processes of running guests")):
-        commands.add_parser(name, help=text).add_argument("--check", action="store_true")
+    commands.add_parser("sync", help="write the include file of every CT").add_argument(
+        "--check", action="store_true")
+    apply = commands.add_parser("apply", help="set the value on the processes of running guests")
+    apply.add_argument("--check", action="store_true")
+    apply.add_argument("--raise-only", action="store_true",
+                       help="only raise values below the target, never lower one")
+    apply.add_argument("--quiet", action="store_true",
+                       help="print only guests with changes, and the total only if not 0")
     include = commands.add_parser("include", help="add the lxc.include line to CT configs")
     include.add_argument("--check", action="store_true")
     include.add_argument("vmids", nargs="+", type=int, metavar="VMID")
@@ -731,7 +751,7 @@ def main(argv=None, host=None, memguard_path=MEMGUARD_PATH, out=None, err=None, 
         if args.command == "include":
             return cmd_include(host, args.vmids, args.check, out, err)
         if args.command == "apply":
-            return cmd_apply(memguard, host, args.check, out)
+            return cmd_apply(memguard, host, args.check, out, args.raise_only, args.quiet)
         return cmd_check(memguard, host, out)
     except (OSError, ValueError) as exc:
         print("pve-oom-priority: %s" % exc, file=err)
