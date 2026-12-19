@@ -76,6 +76,11 @@
 
         swanLake.exportMetrics.enable = true;
 
+        # The builders are LXC containers, which see their PVE host's GPUs in
+        # sysfs. When an AMD one is runtime-suspended, its hwmon reads fail
+        # and btop 1.4.8 segfaults drawing its power in the CPU box.
+        home-manager.users.binarin.programs.btop.settings.show_gpu_info = "Off";
+
         nix.settings.system-features = [
           "big-parallel"
         ];
