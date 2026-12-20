@@ -13,9 +13,9 @@ in
     flake.configured-pkgs = inputs.common.configured-pkgs;
 
     # The package sets are common's shared NixOS set (its modules/nixpkgs.nix
-    # owns the nixpkgs config and the overlays), per system because flake
-    # outputs are generated for x86_64-linux and aarch64-linux. Machines take
-    # it read-only, so evaluating several of them shares one nixpkgs.
+    # owns the nixpkgs config and the overlays), per system of the flake's
+    # `systems`. Machines take it read-only, so evaluating several of them
+    # shares one nixpkgs.
     flake.lib.pkgsFor = system: inputs.common.configured-pkgs.${system}.nixos;
 
     flake.lib.nixpkgs = self.lib.pkgsFor "x86_64-linux";
