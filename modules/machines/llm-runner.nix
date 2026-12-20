@@ -362,6 +362,8 @@ in
         "http://web.binarin.info:3902/files/Qwen3.6-27B-UD-Q4_K_XL.gguf";
       llama-models.models."Qwen3.6-27B-MTP:Q4_K_M".url =
         "http://web.binarin.info:3902/files/Qwen3.6-27B-Q4_K_M.gguf";
+      llama-models.models."whisper-large-v3-turbo".url =
+        "http://web.binarin.info:3902/files/ggml-large-v3-turbo.bin";
 
       llama-models.configurations."gemma4" = {
         model = "gemma-4-26B-A4B-it:Q4_K_M";
@@ -481,7 +483,28 @@ in
                   } --port ''${PORT} ${opts v.settings}
                 '';
               }
-            );
+            )
+            // {
+              # Speech to text for dictation (voxtype on furfur), at the
+              # OpenAI path. whisper-server's /health, llama-swap's default
+              # check, answers 200 once the model is loaded.
+              whisper-large-v3-turbo.cmd = ''
+                ${lib.getExe' pkgs.bleeding-cuda.whisper-cpp "whisper-server"} -m ${
+                  lib.escapeShellArg config.llama-models.models."whisper-large-v3-turbo".path
+                } --host 127.0.0.1 --port ''${PORT} --inference-path /v1/audio/transcriptions
+              '';
+            };
+
+          # whisper stays loaded beside whichever LLM runs: its group is
+          # persistent, so loading an LLM does not unload it, and not exclusive,
+          # so a transcription does not unload the LLM. The LLMs stay in
+          # llama-swap's default group (swap and exclusive), one at a time.
+          routing.router.settings.groups.whisper = {
+            persistent = true;
+            swap = false;
+            exclusive = false;
+            members = [ "whisper-large-v3-turbo" ];
+          };
         };
       };
     };
