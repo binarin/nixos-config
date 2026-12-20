@@ -67,6 +67,7 @@
         "${inputs.srvos}/nixos/roles/nix-remote-builder.nix"
 
         inputs.common.nixosModules.impure-nix-setup
+        inputs.common.nixosModules.ci-builder
       ];
 
       config = {
