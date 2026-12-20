@@ -95,6 +95,12 @@ ip_allocation:
         _type: leaf
         address: 192.168.2.42
         mac: null
+  flaurob:
+    home:
+      primary:
+        _type: leaf
+        address: 192.168.2.51
+        mac: A4:BB:6D:75:44:ED
   focalor:
     home:
       primary:
