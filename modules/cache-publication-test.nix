@@ -4,7 +4,7 @@ let
   # so a workflow that can get one must never unlock git-crypt: its jobs
   # could push plaintext. cache.yaml publishes, with the locked common's
   # publish-ci-cache, which must audit a git-crypt repository's roots;
-  # master.yaml unlocks.
+  # qdevice.yaml unlocks.
   dir = ../.forgejo/workflows;
   workflows = lib.attrNames (
     lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".yaml" name) (builtins.readDir dir)
