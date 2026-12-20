@@ -1,9 +1,8 @@
 name: Publish Nix cache
 # Master's non-heavy ci-gcroot set, through swan-lake's niks3-cache into the
-# public cache (swan-lake's docs/nix-cache.md). Separate from master.yaml,
-# so a cache outage blocks no merge or deploy, and because master.yaml
-# unlocks git-crypt: these jobs never get the git-crypt key and check out a
-# locked tree. common's publish-ci-cache checks that, and pushes no closure
+# public cache (swan-lake's docs/nix-cache.md), and master's CI. Separate
+# from qdevice.yaml because that one unlocks git-crypt: these jobs never get
+# the git-crypt key and check out a locked tree. common's publish-ci-cache checks that, and pushes no closure
 # with this repository's tree or a git-crypt file.
 enable-openid-connect: true
 on:

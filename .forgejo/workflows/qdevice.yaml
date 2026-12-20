@@ -1,0 +1,28 @@
+---
+# Master's build of qdevice's system with git-crypt unlocked. Its closure
+# holds git-crypt material, so cache.yaml's audit never publishes it; every
+# other system builds to the same store path locked, so cache.yaml's run is
+# master's CI for them. This job unlocks, so it gets no OIDC token for the
+# cache's writer and publishes nothing. A root that newly embeds git-crypt
+# material is added here by name.
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - master
+jobs:
+  deploy-system-qdevice:
+    name: qdevice
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+      # Before the unlock: nix fails to archive a clean checkout with
+      # smudge filters (unlocked git-crypt) the first time it sees a rev.
+      - run: nix run .#ci-gcroot -- inputs
+      - uses: ./.forgejo/actions/git-crypt-unlock
+        with:
+          git-crypt-key: ${{ secrets.GIT_CRYPT_KEY }}
+      - uses: ./.forgejo/actions/build-nix
+        with:
+          config: deploy-system-qdevice
