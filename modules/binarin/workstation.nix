@@ -69,8 +69,9 @@
         inputs.common.homeModules.fonts
         inputs.common.homeModules.syncthing
         self.homeModules.syncthing-local
-        self.homeModules.smart-browser-chooser
         inputs.common.homeModules.firefox
+        inputs.common.homeModules.smart-browser-chooser
+        self.homeModules.smart-browser-chooser-local
       ]);
 
       home.packages = with pkgs; [
