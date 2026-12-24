@@ -58,7 +58,7 @@ searchdomain = "localdomain"
 "192.168.2.49" = "brother-mfc"
 "192.168.2.50" = "tinypilot"
 "192.168.2.51" = { hostname = "flaurob", mac = "A4:BB:6D:75:44:ED" }
-# "192.168.2.52" = # unallocated
+"192.168.2.52" = { hostname = "bifrons", mac = "18:03:73:21:E7:6D" }
 # "192.168.2.53" = # unallocated
 # "192.168.2.54" = # unallocated
 # "192.168.2.55" = # unallocated
