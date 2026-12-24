@@ -22,24 +22,19 @@ def get_default_parallelism() -> int:
     """Calculate default parallelism based on available memory.
 
     Returns (system memory in GB) / 6, with a minimum of 1.
-    Special case: claude-nixos-config host is hardcoded to 32GB.
     """
-    hostname = socket.gethostname()
-    if hostname == "claude-nixos-config":
-        memory_gb = 32
-    else:
-        try:
-            with open("/proc/meminfo") as f:
-                for line in f:
-                    if line.startswith("MemTotal:"):
-                        # MemTotal is in kB
-                        mem_kb = int(line.split()[1])
-                        memory_gb = mem_kb // (1024 * 1024)
-                        break
-                else:
-                    memory_gb = 8  # fallback
-        except (OSError, ValueError):
-            memory_gb = 8  # fallback
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    # MemTotal is in kB
+                    mem_kb = int(line.split()[1])
+                    memory_gb = mem_kb // (1024 * 1024)
+                    break
+            else:
+                memory_gb = 8  # fallback
+    except (OSError, ValueError):
+        memory_gb = 8  # fallback
 
     parallelism = max(1, memory_gb // 6)
     return parallelism

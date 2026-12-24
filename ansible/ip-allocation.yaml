@@ -31,12 +31,6 @@ ip_allocation:
         _type: leaf
         address: 192.168.2.58
         mac: null
-  claude-nixos-config:
-    guest:
-      primary:
-        _type: leaf
-        address: 192.168.3.3
-        mac: null
   comet-x-1:
     guest:
       primary:
