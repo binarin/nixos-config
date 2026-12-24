@@ -25,8 +25,4 @@
     paperless = [ "paperless" ];
     paperless-nixos = [ "paperless" ];
   };
-
-  claude-nixos-config = {
-    proxmox-test = [ "root" ];
-  };
 }
