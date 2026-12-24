@@ -19,6 +19,12 @@ ip_allocation:
         _type: leaf
         address: 192.168.2.69
         mac: null
+  bifrons:
+    home:
+      primary:
+        _type: leaf
+        address: 192.168.2.52
+        mac: 18:03:73:21:E7:6D
   brother-mfc:
     home:
       primary:
