@@ -83,7 +83,6 @@
         gopass
         dos2unix
         bleeding.forgejo-cli
-        inputs'.common.packages.niks3
       ];
 
       # Desktop entries that open terminals on this repo's hosts.
