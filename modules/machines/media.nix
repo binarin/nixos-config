@@ -258,6 +258,9 @@ in
           "Z- /media/music 02775 1000 1000 -"
           "Z- /media/movies 02775 ${toString config.users.users.jellyfin.uid} ${toString config.users.groups.jellyfin.gid}  -"
           "Z- /media/torrents 02775 ${toString config.users.users.jellyfin.uid} ${toString config.users.groups.jellyfin.gid}  -"
+          # Root-owned, or tmpfiles refuses the "unsafe path transition" into
+          # the subdirectories below, which belong to different users.
+          "d /var/lib/tubearchivist 0755 root root -"
           "Z- /var/lib/tubearchivist/es 0775 1000 0 -"
           "Z- /var/lib/tubearchivist/redis 0775 999 100 -"
           "Z- /media/tubearchivist 2775 1000 1000 -"
@@ -436,7 +439,7 @@ in
                         "CMD"
                         "curl"
                         "-f"
-                        "http://localhost:8000/health"
+                        "http://localhost:8000/api/health/"
                       ];
                       interval = "2m";
                       timeout = "10s";
