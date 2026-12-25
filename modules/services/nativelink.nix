@@ -139,9 +139,9 @@ in
         # Dedicated Garage S3 key for NativeLink, provisioned via clan vars
         # (docker-on-nixos is a clan machine). The generator emits a ready-to-source
         # env file holding just the two secret AWS_* lines; Arion consumes it via
-        # `env_file`. We reference the generator's file PATH directly (the niks3
-        # pattern) rather than a sops.placeholder — the placeholder does not exist
-        # at eval time before `clan vars generate` has run. Provision with:
+        # `env_file`. We reference the generator's file PATH directly rather than
+        # a sops.placeholder — the placeholder does not exist at eval time before
+        # `clan vars generate` has run. Provision with:
         #   clan vars generate docker-on-nixos
         # NOTE: rotating the key (re-running the generator) does not auto-restart the
         # container — the env_file path is stable — so restart nativelink manually.
