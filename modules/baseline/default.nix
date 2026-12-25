@@ -32,6 +32,7 @@ in
           inputs.common.nixosModules.eternal-terminal
           inputs.common.nixosModules.git
           inputs.common.nixosModules.interactive-cli
+          inputs.common.nixosModules.tailscale-defaults
           self.nixosModules.inventory
           self.nixosModules.monitored
           self.nixosModules.nix
