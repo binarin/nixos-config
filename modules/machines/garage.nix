@@ -50,7 +50,6 @@ in
         self.nixosModules.baseline
         self.nixosModules.tailscale
         inputs.sops-nix.nixosModules.sops
-        self.nixosModules.expose-local-http
       ];
 
       config = {
@@ -152,33 +151,7 @@ in
           };
         };
 
-        services.caddy.expose-local-http.enable = true;
-        services.caddy.virtualHosts."niks3-storage.home.binarin.info".extraConfig = ''
-          reverse_proxy http://127.0.0.1:3902 {
-                    header_up Host niks3-storage.lynx-lizard.ts.net
-          }
-          import letsencrypt
-        '';
-        # The ts.net name on the LAN too: hosts' local cache proxies
-        # (use-nix-cache.nix) connect to this address with SNI and Host set to
-        # the ts.net name.
-        services.caddy.virtualHosts."niks3-storage.lynx-lizard.ts.net".extraConfig = ''
-          reverse_proxy http://127.0.0.1:3902
-          tls {
-                    get_certificate tailscale
-          }
-        '';
-        services.tailscale.permitCertUid = config.services.caddy.user;
-        services.caddy.virtualHosts."http://niks3-storage.home.binarin.info".extraConfig = ''
-          reverse_proxy http://127.0.0.1:3902 {
-                    header_up Host niks3-storage.lynx-lizard.ts.net
-          }
-        '';
-        networking.firewall.allowedTCPPorts = [
-          80
-          443
-          3902
-        ];
+        networking.firewall.allowedTCPPorts = [ 3902 ];
 
         # Tailscale services
         services.tailscale.serve = {
@@ -193,11 +166,6 @@ in
               serviceName = "s3";
               protocol = "https";
               target = "localhost:3900"; # S3 API
-            };
-            niks3-storage = {
-              serviceName = "niks3-storage";
-              protocol = "https";
-              target = "localhost:3902";
             };
             forgejo-artifacts = {
               serviceName = "forgejo-artifacts";
