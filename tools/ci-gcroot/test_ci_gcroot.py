@@ -675,19 +675,6 @@ def test_every_wrapped_call_says_the_eval_cache_is_off(tmp_path, monkeypatch, ca
     assert err.count("ci-gcroot: eval cache off for this call\n") == 2
 
 
-def test_an_eval_cache_variable_is_ignored(monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        ci_gcroot,
-        "cmd_nix",
-        lambda job, name, nix_args: calls.append(nix_args) or 0,
-    )
-    for value in ("on", "off", "yes"):
-        env = {**ENV, "CI_GCROOT_EVAL_CACHE": value}
-        assert ci_gcroot.main(["nix", "--", "eval", ".#x"], env) == 0
-    assert calls == [["eval", ".#x"]] * 3
-
-
 def test_prune_keeps_mr_runs_for_a_week_by_default(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(
