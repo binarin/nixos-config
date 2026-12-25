@@ -261,6 +261,7 @@ in
           "Z- /var/lib/tubearchivist/es 0775 1000 0 -"
           "Z- /var/lib/tubearchivist/redis 0775 999 100 -"
           "Z- /media/tubearchivist 2775 1000 1000 -"
+          "Z- /var/lib/tubearchivist/cache 0775 1000 1000 -"
           "Z- /media/usenet 02775 root usenet -"
           "Z- /mnt/hass-backup 02775 hass hass -"
           "d /var/lib/org.binarin.info 02750 binarin nginx -"
@@ -413,6 +414,7 @@ in
                     container_name = "tubearchivist";
                     restart = "unless-stopped";
                     image = "bbilly1/tubearchivist:${tags.tubearchivist}";
+                    user = "1000:1000";
                     ports = [ "8001:8000" ];
                     volumes = [
                       "/media/tubearchivist:/youtube"
@@ -421,8 +423,6 @@ in
                     environment = {
                       ES_URL = "http://archivist-es:9200"; # needs protocol e.g. http and port
                       REDIS_CON = "redis://archivist-redis:6379";
-                      HOST_UID = "1000";
-                      HOST_GID = "1000";
                       TA_HOST = "https://ta.binarin.info";
                       TA_AUTO_UPDATE_YTDLP = "release";
                       TZ = "Europe/Amsterdam"; # set your time zone
