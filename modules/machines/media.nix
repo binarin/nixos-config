@@ -439,7 +439,7 @@ in
                         "CMD"
                         "curl"
                         "-f"
-                        "http://localhost:8000/health"
+                        "http://localhost:8000/api/health/"
                       ];
                       interval = "2m";
                       timeout = "10s";
