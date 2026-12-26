@@ -23,8 +23,8 @@
             echo "  --dry-run     Print commands without executing"
             echo ""
             echo "Examples:"
-            echo "  proxmox-vm-create zeroclaw --vmid 200 --dry-run"
-            echo "  ssh root@valak \"\$(proxmox-vm-create zeroclaw --vmid 200 --dry-run)\""
+            echo "  proxmox-vm-create <machine> --vmid 200 --dry-run"
+            echo "  ssh root@valak \"\$(proxmox-vm-create <machine> --vmid 200 --dry-run)\""
             exit 1
           }
 

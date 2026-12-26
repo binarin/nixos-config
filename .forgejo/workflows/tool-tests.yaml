@@ -43,9 +43,8 @@ jobs:
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       # The nct build runs the unit tests; clippy (nci's native check) is the
-      # CI matrix entry test-nct-clippy; heavy_* tests run in
-      # nightly-heavy.yaml.
-      - name: cargo test (ignored integration tests minus heavy_*, need a working nix store)
-        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored --skip heavy_
+      # CI matrix entry test-nct-clippy.
+      - name: cargo test (ignored integration tests, need a working nix store)
+        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored
       - name: build flake package
         run: nix run .#ci-gcroot -- build .#nct --name package-nct --print-build-logs
