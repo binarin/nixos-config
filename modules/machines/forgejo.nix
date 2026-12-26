@@ -113,6 +113,9 @@ in
       lanAddress = config.inventory.hostIpAllocation.home.primary.address;
       # swan-lake's agents slice of its servers VLAN.
       agentsSlice = "10.142.16.0/24";
+      # swan-lake's Nix builder nix-builder-valak (its
+      # inventory/networks/servers.toml).
+      nixBuilderValak = "10.142.1.110";
     in
     {
       key = "nixos-config.modules.nixos.forgejo-configuration";
@@ -240,9 +243,9 @@ in
         # ROOT_URL's name to this address: Caddy listens there alone, with
         # that name's certificate from the local tailscaled, and proxies to
         # Forgejo's HTTP. The firewall lets only swan-lake's agents slice
-        # (its inventory/networks/servers.toml) reach it; the router lets
-        # only focalor through. The SaaS tailnet's `tailscale serve` stays as
-        # it is.
+        # and its builder nix-builder-valak reach it; the router lets only
+        # the agent hosts and the builder through. The SaaS tailnet's
+        # `tailscale serve` stays as it is.
         services.caddy = {
           enable = true;
           # No HTTP listener for redirects: only the address's 443.
@@ -262,6 +265,7 @@ in
         services.tailscale.permitCertUid = config.services.caddy.user;
         networking.firewall.extraCommands = ''
           iptables -A nixos-fw -p tcp -s ${agentsSlice} -d ${lanAddress} --dport 443 -j nixos-fw-accept
+          iptables -A nixos-fw -p tcp -s ${nixBuilderValak} -d ${lanAddress} --dport 443 -j nixos-fw-accept
         '';
 
         services.openssh.extraConfig = ''
