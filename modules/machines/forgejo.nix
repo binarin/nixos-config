@@ -116,6 +116,7 @@ in
       # swan-lake's Nix builder nix-builder-valak (its
       # inventory/networks/servers.toml).
       nixBuilderValak = "10.142.1.110";
+      commonPackages = inputs.common.packages.${pkgs.stdenv.hostPlatform.system};
     in
     {
       key = "nixos-config.modules.nixos.forgejo-configuration";
@@ -205,6 +206,28 @@ in
               ENABLED = true;
               RUN_AT_START = true;
               SCHEDULE = "@every 24h";
+            };
+
+            # Merge drivers for bumps on both sides: of our own inputs in a
+            # flake.lock (declared at master or experiment/*, see lock-entry's
+            # README in common), and of swl's version. The attributes are
+            # global because Forgejo checks for conflicts in a bare repository,
+            # where git does not read .gitattributes. Driver names have to be
+            # in lower case, as Forgejo lowercases these keys.
+            "git.config" = {
+              "core.attributesFile" = "${pkgs.writeText "forgejo-gitattributes" ''
+                flake.lock merge=flakelock
+                tools/swl/version.nix merge=swl-version
+              ''}";
+              "merge.flakelock.driver" = lib.concatStringsSep " " [
+                (lib.getExe commonPackages.lock-entry)
+                "merge --repositories ${config.services.forgejo.repositoryRoot}"
+                "--ours common=binarin/swan-lake-common"
+                "--ours common-next=binarin/swan-lake-common"
+                "--ours zwanenzang=binarin/zwanenzang"
+                "%O %A %B"
+              ];
+              "merge.swl-version.driver" = "${lib.getExe commonPackages.swl} merge-driver version %O %A %B";
             };
 
             time = {
