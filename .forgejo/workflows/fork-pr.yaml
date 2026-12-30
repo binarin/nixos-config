@@ -47,6 +47,7 @@ jobs:
           ln -s -- "$client" "$tmp/nix"
           time PATH="$tmp:$PATH" NIX_REMOTE=daemon "$tmp/ci-gcroot/bin/ci-gcroot" \
             nix --name flake-check -- flake check --option eval-cores 4 --no-write-lock-file
+      # scripts/check-pr-matrix-step.py tests this step.
       - id: define
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
