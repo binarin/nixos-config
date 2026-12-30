@@ -179,12 +179,6 @@ ip_allocation:
         _type: leaf
         address: 192.168.2.25
         mac: 02:00:B3:C3:3C:53
-  nix-builder-valak:
-    home:
-      primary:
-        _type: leaf
-        address: 192.168.2.24
-        mac: 02:00:91:B6:DF:82
   nix-cache:
     home:
       primary:

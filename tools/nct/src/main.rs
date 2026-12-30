@@ -272,7 +272,7 @@ mod tests {
             "provision-pve",
             "xray-exit",
             "-p",
-            "valak",
+            "raum",
             "--network",
             "guest",
         ])
@@ -294,7 +294,7 @@ mod tests {
                     },
             } => {
                 assert_eq!(name, "xray-exit");
-                assert_eq!(proxmox_host, "valak");
+                assert_eq!(proxmox_host, "raum");
                 assert_eq!(network, "guest");
                 assert_eq!(bridge, "vmbr0");
                 assert_eq!(snippet_storage, "local");

@@ -49,7 +49,7 @@ def resolve_pci_device(proxmox_host: str, device_id: str, all_functions: bool) -
     Runs `lspci` on the Proxmox host via SSH.
 
     Args:
-        proxmox_host: Proxmox hostname (e.g., "valak"). root@ is prepended automatically.
+        proxmox_host: Proxmox hostname (e.g., "raum"). root@ is prepended automatically.
         device_id: Substring to match in lspci output.
         all_functions: If True, return bus:slot without .function.
 
@@ -69,7 +69,7 @@ def upload_rom_file(proxmox_host: str, rom_path: str, dest_name: str) -> None:
     """Upload ROM file to /usr/share/kvm/ on Proxmox host via SCP.
 
     Args:
-        proxmox_host: Proxmox hostname (e.g., "valak"). root@ is prepended automatically.
+        proxmox_host: Proxmox hostname (e.g., "raum"). root@ is prepended automatically.
         rom_path: Local path to ROM file (typically a Nix store path).
         dest_name: Destination filename (e.g., "llm-runner-pci-gpu.rom").
     """

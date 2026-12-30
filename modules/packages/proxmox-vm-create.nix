@@ -24,7 +24,7 @@
             echo ""
             echo "Examples:"
             echo "  proxmox-vm-create <machine> --vmid 200 --dry-run"
-            echo "  ssh root@valak \"\$(proxmox-vm-create <machine> --vmid 200 --dry-run)\""
+            echo "  ssh root@raum \"\$(proxmox-vm-create <machine> --vmid 200 --dry-run)\""
             exit 1
           }
 
