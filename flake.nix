@@ -19,8 +19,9 @@
         treefmt-nix.follows = "treefmt-nix";
       };
     };
-    # Canonical promoted common input; deliberate upgrades use nix flake update common.
-    common.url = "github:binarin/swan-lake-common/swan-lake-current";
+    # An MR that depends on an open MR of common locks that MR's commit
+    # (swl publish does it) and merges after it.
+    common.url = "github:binarin/swan-lake-common/master";
     deploy-rs = {
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";
