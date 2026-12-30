@@ -67,5 +67,5 @@ worktrees.
   them alone would not fix the race.
 - Revert to the shared cache if upstream lands a cross-process lock
   (watch issue #1663 / PR #1755).
-- Verify on nix-builder-raum that both daemons now keep their
+- Verify on nix-builder-raum that each daemon now keeps its
   action cache under their own StateDirectory.
