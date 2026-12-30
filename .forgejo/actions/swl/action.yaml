@@ -1,0 +1,24 @@
+name: 'swl'
+description: 'Put swl on PATH, from a commit on swan-lake-common master'
+runs:
+  using: composite
+  steps:
+    # The commit in flake.lock when common's master has it, else the newest
+    # one: an MR may lock a commit of a common MR that has not merged yet.
+    # Built without evaluating this flake.
+    - name: swl
+      shell: bash
+      run: |
+        repo=binarin/swan-lake-common
+        rev=$(jq -r '.nodes[.nodes[.root].inputs.common].locked.rev' flake.lock)
+        at='ref=master'
+        if [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+          ahead=$(curl -fsS --max-time 30 "$GITHUB_SERVER_URL/api/v1/repos/$repo/compare/master...$rev" | jq .total_commits) || ahead=
+          [[ "$ahead" != 0 ]] || at="rev=$rev"
+        fi
+        echo "swl: from swan-lake-common at $at"
+        # The out-link keeps it from garbage collection during the job.
+        dir=$(mktemp -d "${RUNNER_TEMP:?}/swl.XXXXXX")
+        nix build --out-link "$dir/swl" "git+$GITHUB_SERVER_URL/$repo?$at&shallow=1#swl"
+        "$dir/swl/bin/swl" --version
+        echo "$dir/swl/bin" >> "$GITHUB_PATH"

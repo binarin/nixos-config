@@ -22,8 +22,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: ./.forgejo/actions/ci-env
       - id: publish
-        run: nix run --no-write-lock-file --inputs-from . common#publish-ci-cache -- inputs
+        run: nix run --no-write-lock-file "$SWL_COMMON#publish-ci-cache" -- inputs
   build:
     if: ${{ always() && needs.inputs.outputs.entries != '' }}
     name: ${{ matrix.entry.label }}
@@ -38,9 +39,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: ./.forgejo/actions/ci-env
       - env:
           ENTRY: ${{ matrix.entry.name }}
-        run: nix run --no-write-lock-file --inputs-from . common#publish-ci-cache -- build "$ENTRY"
+        run: nix run --no-write-lock-file "$SWL_COMMON#publish-ci-cache" -- build "$ENTRY"
   reject-non-master:
     if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master'
     runs-on: native
@@ -49,4 +51,5 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - run: nix run --no-write-lock-file --inputs-from . common#publish-ci-cache -- probe
+      - uses: ./.forgejo/actions/ci-env
+      - run: nix run --no-write-lock-file "$SWL_COMMON#publish-ci-cache" -- probe

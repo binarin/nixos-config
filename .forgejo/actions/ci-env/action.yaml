@@ -1,0 +1,29 @@
+name: 'CI env'
+description: 'Build with common from this server'
+inputs:
+  snapshot:
+    description: 'The snapshot of another job of the run, to build with the same common'
+    default: ''
+outputs:
+  snapshot:
+    description: 'The commits that this job builds with, as one JSON line'
+    value: ${{ steps.env.outputs.snapshot }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.forgejo/actions/swl
+    # Puts nix wrappers on PATH for the job's later steps, env-aware-nix-*
+    # included, that build with common from this server, which also has the
+    # commits of open MRs. An MR that moves common is built with the locked
+    # commit merged into common's master, or with the locked commit alone when
+    # the two conflict. SWL_COMMON is the flake URL of the common used.
+    # Before fake-unlock, whose `nix run` evaluates this flake.
+    - id: env
+      name: swl ci env
+      shell: bash
+      env:
+        SNAPSHOT: ${{ inputs.snapshot }}
+      run: |
+        [[ -n "$SNAPSHOT" ]] || SNAPSHOT=$(swl ci snapshot)
+        printf '%s\n' "$SNAPSHOT" | swl ci env --snapshot -
+        printf 'snapshot=%s\n' "$SNAPSHOT" >> "$FORGEJO_OUTPUT"

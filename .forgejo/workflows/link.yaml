@@ -1,0 +1,18 @@
+# Makes a merge request wait for those it builds on: the open one of
+# swan-lake-common whose commit it locks, and the one whose branch it
+# targets. Fails while it targets another branch than master.
+#
+# The job has a token that may write, so it checks out nothing: swl comes
+# from common's master and reads the merge request through the API.
+name: Merge request links
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+jobs:
+  link:
+    name: link
+    runs-on: native
+    steps:
+      - env:
+          SWL_FORGE_TOKEN: ${{ secrets.LANDING_BOT_TOKEN }}
+        run: nix run "git+$GITHUB_SERVER_URL/binarin/swan-lake-common?ref=master&shallow=1#swl" -- ci link

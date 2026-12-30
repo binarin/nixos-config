@@ -1,7 +1,7 @@
 { self, inputs, ... }:
 {
-  # apps.swl from the locked common. CI runs the same swl without evaluating
-  # this flake: `nix run --no-write-lock-file --inputs-from . common#swl`.
+  # apps.swl from the locked common. CI builds swl without evaluating this
+  # flake (.forgejo/actions/swl).
   imports = [ inputs.common.flakeModules.swl ];
 
   perSystem =
@@ -53,7 +53,7 @@
       envKeepFlags = pkgs.lib.concatMapStringsSep " " (v: "-k ${v}") envVarsToKeep;
 
       # The nix on PATH, so that a wrapper put there (the `swl ci env` one,
-      # which adds swl.toml's --override-input) applies; this flake's nix
+      # which adds --override-input for common) applies; this flake's nix
       # when there is none.
       nixOnPath = "nix=$(type -P nix) || nix=${pkgs.nix}/bin/nix";
 

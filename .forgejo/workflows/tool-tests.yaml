@@ -16,11 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      # Later nix calls from PATH, env-aware-nix-* included, build against the
-      # MR heads in swl.toml; without swl.toml nix runs unchanged.
-      # The first nix step: swl comes from the locked common without
-      # evaluating this flake, which may need the MRs' common to evaluate.
-      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
+      - uses: ./.forgejo/actions/ci-env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       # The ncf build runs the rest of the suite; this test checks the dev
@@ -35,11 +31,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      # Later nix calls from PATH, env-aware-nix-* included, build against the
-      # MR heads in swl.toml; without swl.toml nix runs unchanged.
-      # The first nix step: swl comes from the locked common without
-      # evaluating this flake, which may need the MRs' common to evaluate.
-      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
+      - uses: ./.forgejo/actions/ci-env
       # GC roots for the flake inputs on this builder (tools/ci-gcroot).
       - run: nix run .#ci-gcroot -- inputs
       # The nct build runs the unit tests; clippy (nci's native check) is the

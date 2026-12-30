@@ -5,8 +5,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
-  # Runs `swl check`: on an MR, flake.lock unchanged and swl.toml valid; on
-  # master, no swl.toml and the common pin policy.
+  # `swl check`: on an MR, what may change in flake.lock; on master, the
+  # common pin policy.
   common-pin-policy:
     name: common-pin-policy
     runs-on: native
@@ -16,11 +16,30 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           # swl check needs the merge base with the MR's base branch.
           fetch-depth: 0
-      # The gate, run by the locked common's swl (taken without evaluating
-      # this flake), before swl ci env puts its nix wrapper on PATH.
-      - run: nix run --no-write-lock-file --inputs-from . common#swl -- check
-      # Puts a nix wrapper on PATH for the later steps that builds against the
-      # heads of the MRs in swl.toml; without swl.toml nix runs unchanged.
-      - run: nix run --no-write-lock-file --inputs-from . common#swl -- ci env
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
+      - uses: ./.forgejo/actions/swl
+      - run: swl check
+  # Fails until the commit of common that the MR moves to is on common's
+  # master, whose CI then reruns it. Nothing needs this job, so the rest is
+  # built meanwhile.
+  common-landing:
+    name: common landing
+    if: github.event_name == 'pull_request'
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: ./.forgejo/actions/swl
+      - run: swl ci landing-check
+  # Checks flake.lock's entry for common (hash, time, nested inputs) against
+  # the commit it locks.
+  common-lock:
+    name: common lock
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.forgejo/actions/swl
+      - run: swl ci lock-check
