@@ -1,7 +1,5 @@
+# On merge requests; master.yaml runs the same tests on master.
 on:
-  push:
-    branches:
-      - master
   pull_request:
     types:
       - opened
@@ -15,14 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: ./.forgejo/actions/ci-env
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
-      # The ncf build runs the rest of the suite; this test checks the dev
-      # shell's PATH, so it runs in the dev shell.
-      - name: run ncf external-deps test
-        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.default --command pytest tools/ncf/tests/test_external_deps.py -v
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.forgejo/actions/ncf-tests
 
   nct-tests:
     name: nct tests
@@ -30,13 +22,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: ./.forgejo/actions/ci-env
-      # GC roots for the flake inputs on this builder (tools/ci-gcroot).
-      - run: nix run .#ci-gcroot -- inputs
-      # The nct build runs the unit tests; clippy (nci's native check) is the
-      # CI matrix entry test-nct-clippy.
-      - name: cargo test (ignored integration tests, need a working nix store)
-        run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored
-      - name: build flake package
-        run: nix run .#ci-gcroot -- build .#nct --name package-nct --print-build-logs
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.forgejo/actions/nct-tests

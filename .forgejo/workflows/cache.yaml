@@ -5,6 +5,7 @@ name: Publish Nix cache
 # the git-crypt key and check out a locked tree. common's publish-ci-cache checks that, and pushes no closure
 # with this repository's tree or a git-crypt file.
 enable-openid-connect: true
+enable-email-notifications: true
 on:
   push:
     branches: [master]
