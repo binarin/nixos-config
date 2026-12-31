@@ -1,0 +1,25 @@
+# Refreshes the merge request that moves common to its newest commit (`swl ci
+# update-common`). swan-lake-common's CI starts it on each push to its master;
+# it can also be started by hand.
+#
+# The job has a token that may write, so it checks out nothing: swl comes from
+# common's master.
+name: Update common
+on:
+  workflow_dispatch: {}
+# A run waits for the one before it.
+concurrency:
+  group: update-common
+  cancel-in-progress: false
+jobs:
+  update:
+    name: update common
+    runs-on: native
+    steps:
+      - env:
+          SWL_FORGE_TOKEN: ${{ secrets.LANDING_BOT_TOKEN }}
+          GIT_AUTHOR_NAME: landing-bot
+          GIT_AUTHOR_EMAIL: landing-bot@forgejo.lynx-lizard.ts.net
+          GIT_COMMITTER_NAME: landing-bot
+          GIT_COMMITTER_EMAIL: landing-bot@forgejo.lynx-lizard.ts.net
+        run: nix run "git+$GITHUB_SERVER_URL/binarin/swan-lake-common?ref=master&shallow=1#swl" -- ci update-common
