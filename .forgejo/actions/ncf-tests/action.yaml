@@ -1,0 +1,14 @@
+name: 'ncf tests'
+description: 'The part of the ncf tests that its build does not run'
+runs:
+  using: composite
+  steps:
+    - uses: ./.forgejo/actions/ci-env
+    # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+    - shell: bash
+      run: nix run .#ci-gcroot -- inputs
+    # The ncf build runs the rest of the suite; this test checks the dev
+    # shell's PATH, so it runs in the dev shell.
+    - name: run ncf external-deps test
+      shell: bash
+      run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.default --command pytest tools/ncf/tests/test_external_deps.py -v

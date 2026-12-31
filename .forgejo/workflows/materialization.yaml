@@ -1,4 +1,5 @@
 name: Materialization
+enable-email-notifications: true
 
 on:
   push:
