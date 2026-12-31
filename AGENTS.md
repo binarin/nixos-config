@@ -23,7 +23,7 @@ Changes with swl
 Before changing swan-lake, swan-lake-common or nixos-config, run
 `swl agent-hooks show-document overview` and follow it; planning and
 ticket-only work does not need it. Never make worktrees by hand, edit
-`flake.lock`, push master or `swan-lake-current`, or land, merge or promote.
+`flake.lock`, push master, or merge.
 
 Emacs
 =====
