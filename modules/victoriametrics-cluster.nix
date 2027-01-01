@@ -21,8 +21,9 @@
           owner = "VictoriaMetrics";
           repo = "VictoriaMetrics";
           tag = "v${version}-cluster";
-          # With the version in the store path, a hash left from another
-          # version fails everywhere, also where that source is present.
+          # version follows nixpkgs, hash does not. Without the version in the
+          # name, Nix would silently reuse an old source that matches a stale
+          # hash.
           name = "victoriametrics-cluster-${version}-source";
           hash = "sha256-thD3UGv8s4AzhZ2XWheCGghb61aBOxHZCk1Pk9vT0rY=";
         };
