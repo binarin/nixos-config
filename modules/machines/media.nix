@@ -147,8 +147,7 @@ in
 
         systemd.network.networks."40-lxc".networkConfig.MulticastDNS = lib.mkForce false;
 
-        # For Jellyfin's VAAPI transcoding on the host's AMD GPU. Mesa, on by
-        # default here, includes the driver, so no extraPackages are needed.
+        # Jellyfin's VAAPI, on the host's AMD GPU.
         hardware.graphics.enable = true;
 
         clan.core.vars.generators.samba-passwords = {
@@ -342,8 +341,7 @@ in
         };
 
         users.groups.render.gid = 303;
-        # given that 'render' gid on host is 104, this should be added to lxc config
-        # (renderD129 is the AMD GPU; Jellyfin's VAAPI device must match):
+        # given that 'render' gid on host is 104, this should be added to lxc config:
         # lxc.cgroup2.devices.allow: c 226:129 rwm
         # lxc.mount.entry: /dev/dri/renderD129 dev/dri/renderD129 none bind,optional,create=file
         # lxc.idmap: u 0 100000 65536
