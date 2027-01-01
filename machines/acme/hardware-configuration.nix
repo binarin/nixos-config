@@ -18,12 +18,11 @@
     "uhci_hcd"
     "ehci_pci"
     "ahci"
-    "virtio_pci"
-    "virtio_scsi"
-    "sd_mod"
+    "nvme"
     "sr_mod"
   ];
   boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ ];
   boot.extraModulePackages = [ ];
+
 }
