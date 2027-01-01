@@ -4,7 +4,7 @@
 #
 # The job has a token that may write, so it checks out nothing: swl comes
 # from common's master and reads the merge request through the API.
-# nix keeps what master was for an hour, hence --refresh.
+# --refresh: nix otherwise reuses the master it saw up to an hour ago.
 name: Override checks
 on:
   pull_request_target:
