@@ -234,21 +234,6 @@ in
           registration = {
             allowedDomains = [ "binarin.info" ];
           };
-          endpoints = {
-            custom = [
-              {
-                name = "llm-runner";
-                baseURL = "https://llm-runner.lynx-lizard.ts.net/v1";
-                models = {
-                  default = [ "gemma4" ];
-                };
-                apiKey = "no";
-                titleConvo = true;
-                titleModel = "current_model";
-                modelDisplayLabel = "llm-runner";
-              }
-            ];
-          };
         };
       };
 

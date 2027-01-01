@@ -57,7 +57,7 @@ in
         self.nixosModules.qemu-guest
         self.nixosModules.disko-template-zfs-whole
         self.nixosModules.disko-template-add-uefi-boot-to-main
-        (selfLib.file' "machines/llm-runner/hardware-configuration.nix")
+        (selfLib.file' "machines/acme/hardware-configuration.nix")
       ];
 
       disko.devices.disk.main.device = "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0";
