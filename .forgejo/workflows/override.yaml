@@ -1,0 +1,19 @@
+# Passes the failed required checks of a merge request when one of the users
+# below adds the label override-checks to it, for the commit that it has then.
+# The label is removed again, and a comment says what was overridden.
+#
+# The job has a token that may write, so it checks out nothing: swl comes
+# from common's master and reads the merge request through the API.
+# --refresh: nix otherwise reuses the master it saw up to an hour ago.
+name: Override checks
+on:
+  pull_request_target:
+    types: [labeled]
+jobs:
+  override:
+    name: override
+    runs-on: native
+    steps:
+      - env:
+          SWL_FORGE_TOKEN: ${{ secrets.LANDING_BOT_TOKEN }}
+        run: nix run --refresh "git+$GITHUB_SERVER_URL/binarin/swan-lake-common?ref=master&shallow=1#swl" -- ci override --by binarin --by binarin-daily
