@@ -4,20 +4,12 @@
 {
   pkcs11-raum-root = {
     raum = [ "root" ];
-    valak = [ "root" ];
     qdevice-vm = [ "root" ];
   };
 
   pkcs11-bael-root = {
     bael = [ "root" ];
     raum = [ "root" ];
-    valak = [ "root" ];
-    qdevice-vm = [ "root" ];
-  };
-
-  pkcs11-valak-root = {
-    raum = [ "root" ];
-    valak = [ "root" ];
     qdevice-vm = [ "root" ];
   };
 

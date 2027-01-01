@@ -16,8 +16,6 @@ keys:
   - &user_octopi_binarin age1xh6xzxn4q3sjxqctupp6d2fzq79p7r0pa8rejr9x3l3u4zagsc0qel9a2x
   - &server_garage age1la4a58ra8ngr723pat6kq83rc8mujl6wjrl00sjskktj3mxwhp6sv8qpdl
   - &user_garage_binarin age1l8ck4vwukr00qdfs68kpmuc044am3pka0yhd5n3ssnp06r6e8pzquh3ra9
-  - &server_nix-builder-valak age1vlvzv6fqgtkp5w7crp90d7wzhmen3dahnxu4kpnyy09psqpw2vtqunn3ku
-  - &user_nix-builder-valak_binarin age10l20ttrvz6nuueg4frq6v4uu2mg5rg0cchehxthddujwmcfwqazq0ju4ad
   - &server_nix-builder-raum age19lqxtweyndat8q2gx3w2t477mfzhzu9kqrjswd6ep9wej8jufpkqwrn24m
   - &user_nix-builder-raum_binarin age12erz4jsu2us6q3emxyrlm999rf27jvpw23lxga3ngceudl0equfshq335j
   - &server_paperless-nixos age177kwd5w7ugj0n0cjyslgz470r6qpv5zdpska563q47jeu5fjaccsrzvakj
@@ -149,30 +147,6 @@ creation_rules:
         age:
           - *admin_demandred_binarin
           - *user_garage_binarin
-  - path_regex: secrets/nix-builder-valak/secrets.yaml
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *server_nix-builder-valak
-  - path_regex: secrets/nix-builder-valak/tailscale-auth
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *server_nix-builder-valak
-  - path_regex: secrets/nix-builder-valak/user-binarin.yaml
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *user_nix-builder-valak_binarin
   - path_regex: secrets/nix-builder-raum/secrets.yaml
     key_groups:
       - pgp:
@@ -221,14 +195,6 @@ creation_rules:
         age:
           - *admin_demandred_binarin
           - *server_garage
-  - path_regex: secrets/nix-builder-valak/user-binarin-age
-    key_groups:
-      - pgp:
-          - *admin_binarin_gpg
-          - *admin_binarin_trezor_gpg
-        age:
-          - *admin_demandred_binarin
-          - *server_nix-builder-valak
   - path_regex: secrets/nix-builder-raum/user-binarin-age
     key_groups:
       - pgp:

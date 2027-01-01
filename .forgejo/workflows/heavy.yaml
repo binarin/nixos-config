@@ -1,6 +1,7 @@
 # The heavy tests (common's ci-matrix module, legacyPackages.<system>.heavy):
 # never in merge request pipelines; nightly on master, and on dispatch for
 # any ref: `fj actions dispatch heavy.yaml <ref>`.
+enable-email-notifications: true
 on:
   schedule:
     - cron: 17 3 * * *

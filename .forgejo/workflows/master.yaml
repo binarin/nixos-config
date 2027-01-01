@@ -1,0 +1,37 @@
+# The small checks of merge requests, on master. A workflow of their own,
+# because a workflow mails its failed jobs for all its events or for none.
+name: Master checks
+enable-email-notifications: true
+on:
+  push:
+    branches: [master]
+jobs:
+  # The common pin policy.
+  common-pin-policy:
+    name: common-pin-policy
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.forgejo/actions/swl
+      - run: swl check
+  # Checks flake.lock's entry for common (hash, time, nested inputs) against
+  # the commit it locks.
+  common-lock:
+    name: common lock
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.forgejo/actions/swl
+      - run: swl ci lock-check
+  ncf-tests:
+    name: ncf tests
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.forgejo/actions/ncf-tests
+  nct-tests:
+    name: nct tests
+    runs-on: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.forgejo/actions/nct-tests

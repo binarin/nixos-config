@@ -147,15 +147,8 @@ in
 
         systemd.network.networks."40-lxc".networkConfig.MulticastDNS = lib.mkForce false;
 
-        hardware.graphics = {
-          enable = true;
-          extraPackages = with pkgs; [
-            intel-media-driver
-            intel-ocl
-            intel-vaapi-driver
-            vpl-gpu-rt
-          ];
-        };
+        # Jellyfin's VAAPI, on the host's AMD GPU.
+        hardware.graphics.enable = true;
 
         clan.core.vars.generators.samba-passwords = {
           prompts.binarin.description = "Samba password for user binarin";
@@ -349,8 +342,8 @@ in
 
         users.groups.render.gid = 303;
         # given that 'render' gid on host is 104, this should be added to lxc config:
-        # lxc.cgroup2.devices.allow: c 226:128 rwm
-        # lxc.mount.entry: /dev/dri/renderD128 dev/dri/renderD128 none bind,optional,create=file
+        # lxc.cgroup2.devices.allow: c 226:129 rwm
+        # lxc.mount.entry: /dev/dri/renderD129 dev/dri/renderD129 none bind,optional,create=file
         # lxc.idmap: u 0 100000 65536
         # lxc.idmap: g 0 100000 303
         # lxc.idmap: g 303 104 1
@@ -364,9 +357,6 @@ in
         services.jellyfin = {
           enable = true;
           openFirewall = true;
-
-          # QSV needs VPL, which jellyfin-ffmpeg has by default since it builds
-          # on ffmpeg_8-full (VPL on, MFX off).
         };
 
         services.samba.settings.Movies = smbShareStandartOptions // {

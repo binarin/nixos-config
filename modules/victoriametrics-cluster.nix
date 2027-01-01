@@ -21,7 +21,11 @@
           owner = "VictoriaMetrics";
           repo = "VictoriaMetrics";
           tag = "v${version}-cluster";
-          hash = "sha256-OY+tnLL4I9YOxBZT9vfuAuOeZWzGhmTWQIquiN9iREY=";
+          # version follows nixpkgs, hash does not. Without the version in the
+          # name, Nix would silently reuse an old source that matches a stale
+          # hash.
+          name = "victoriametrics-cluster-${version}-source";
+          hash = "sha256-thD3UGv8s4AzhZ2XWheCGghb61aBOxHZCk1Pk9vT0rY=";
         };
         subPackages = [
           "app/vminsert"

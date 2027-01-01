@@ -1,19 +1,17 @@
 name: Common pin
+# On merge requests; master.yaml checks master.
 on:
-  push:
-    branches: [master]
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
-  # `swl check`: on an MR, what may change in flake.lock; on master, the
-  # common pin policy.
+  # `swl check`: what may change in flake.lock, and the common pin policy.
   common-pin-policy:
     name: common-pin-policy
     runs-on: native
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           # swl check needs the merge base with the MR's base branch.
           fetch-depth: 0
       - uses: ./.forgejo/actions/swl
@@ -23,7 +21,6 @@ jobs:
   # built meanwhile.
   common-landing:
     name: common landing
-    if: github.event_name == 'pull_request'
     runs-on: native
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +37,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: ./.forgejo/actions/swl
       - run: swl ci lock-check

@@ -1,0 +1,17 @@
+name: 'nct tests'
+description: 'The nct integration tests, and its build'
+runs:
+  using: composite
+  steps:
+    - uses: ./.forgejo/actions/ci-env
+    # GC roots for the flake inputs on this builder (tools/ci-gcroot).
+    - shell: bash
+      run: nix run .#ci-gcroot -- inputs
+    # The nct build runs the unit tests; clippy (nci's native check) is the
+    # CI matrix entry test-nct-clippy.
+    - name: cargo test (ignored integration tests, need a working nix store)
+      shell: bash
+      run: nix run .#env-aware-nix-develop -- .#devShells.x86_64-linux.nct --command cargo test --manifest-path tools/nct/Cargo.toml -- --ignored
+    - name: build flake package
+      shell: bash
+      run: nix run .#ci-gcroot -- build .#nct --name package-nct --print-build-logs

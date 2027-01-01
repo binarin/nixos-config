@@ -62,10 +62,10 @@ worktrees.
 
 * Loose ends
 
-- Deploy to nix-builder-valak and nix-builder-raum, then delete the
-  stale shared caches (=/var/lib/forgejo-runner/.cache/act= and
-  =actcache=) — refreshing them alone would not fix the race.
+- Deploy to nix-builder-raum, then delete the stale shared caches
+  (=/var/lib/forgejo-runner/.cache/act= and =actcache=) — refreshing
+  them alone would not fix the race.
 - Revert to the shared cache if upstream lands a cross-process lock
   (watch issue #1663 / PR #1755).
-- Verify on the host that all three valak daemons now keep their
+- Verify on nix-builder-raum that each daemon now keeps its
   action cache under their own StateDirectory.

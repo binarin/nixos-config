@@ -1,3 +1,4 @@
+enable-email-notifications: true
 on:
   schedule:
   - cron: 42 11 * * *

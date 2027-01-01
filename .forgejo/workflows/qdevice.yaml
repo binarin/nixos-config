@@ -5,6 +5,7 @@
 # master's CI for them. This job unlocks, so it gets no OIDC token for the
 # cache's writer and publishes nothing. A root that newly embeds git-crypt
 # material is added here by name.
+enable-email-notifications: true
 on:
   workflow_dispatch: {}
   push:
