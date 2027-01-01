@@ -21,7 +21,10 @@
           owner = "VictoriaMetrics";
           repo = "VictoriaMetrics";
           tag = "v${version}-cluster";
-          hash = "sha256-OY+tnLL4I9YOxBZT9vfuAuOeZWzGhmTWQIquiN9iREY=";
+          # With the version in the store path, a hash left from another
+          # version fails everywhere, also where that source is present.
+          name = "victoriametrics-cluster-${version}-source";
+          hash = "sha256-thD3UGv8s4AzhZ2XWheCGghb61aBOxHZCk1Pk9vT0rY=";
         };
         subPackages = [
           "app/vminsert"
