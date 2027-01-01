@@ -4,6 +4,7 @@
 #
 # The job has a token that may write, so it checks out nothing: swl comes
 # from common's master and reads the merge request through the API.
+# nix keeps what master was for an hour, hence --refresh.
 name: Merge request links
 on:
   pull_request_target:
@@ -15,4 +16,4 @@ jobs:
     steps:
       - env:
           SWL_FORGE_TOKEN: ${{ secrets.LANDING_BOT_TOKEN }}
-        run: nix run "git+$GITHUB_SERVER_URL/binarin/swan-lake-common?ref=master&shallow=1#swl" -- ci link
+        run: nix run --refresh "git+$GITHUB_SERVER_URL/binarin/swan-lake-common?ref=master&shallow=1#swl" -- ci link
