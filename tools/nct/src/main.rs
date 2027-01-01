@@ -126,7 +126,7 @@ enum MachineCommand {
     /// its argument, so `m.config.X` is the access pattern.
     ///
     /// Example:
-    ///   nct machine eval-expr llm-runner 'm: builtins.attrNames m.config.llama-models.configurations'
+    ///   nct machine eval-expr web 'm: m.config.networking.hostName'
     EvalExpr {
         /// Name of the machine (attr under nixosConfigurations).
         name: String,

@@ -22,8 +22,8 @@ nct machine eval-expr <name> <expr> -f <flake-ref>
 ### Example
 
 ```sh
-nct machine eval-expr llm-runner 'm: builtins.attrNames m.config.llama-models.configurations'
-# => [ "gemma4"; "granite-4.1-30b"; ... ]
+nct machine eval-expr web 'm: m.config.networking.hostName'
+# => web
 ```
 
 The nix evaluation happens in-process via [`nix-bindings-rust`] (FFI to Nix's
