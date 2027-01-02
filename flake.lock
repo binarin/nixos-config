@@ -208,11 +208,11 @@
         "zwanenzang": "zwanenzang"
       },
       "locked": {
-        "lastModified": 1798829945,
-        "narHash": "sha256-cs9y/mhLL6YtGSVHKMujZWclN0m2Ze9YY7CU22PY1do=",
+        "lastModified": 1798917298,
+        "narHash": "sha256-1DD/bHLXixcQNcbL/sbz9fdQ/Nsq/OezkMlAVsiFM1Q=",
         "owner": "binarin",
         "repo": "swan-lake-common",
-        "rev": "cd927977ac2c7b47ae9b9f3a35accfb916b8d149",
+        "rev": "6e0ad93f0b4c7825041c5cd3444369b3b7fb9f7f",
         "type": "github"
       },
       "original": {
@@ -2340,11 +2340,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798827423,
-        "narHash": "sha256-iwJ+iD66v0DesgYlXMcQHjXt0D6/JG/9mxGzSdN6Tj4=",
+        "lastModified": 1798917282,
+        "narHash": "sha256-v2tsmjYcwvks2m2JmAcJj8C3iMpMFZLfFAAfVeQBqCc=",
         "owner": "binarin",
         "repo": "zwanenzang",
-        "rev": "43c33fe1e6586c5956f149b1981e936637202e06",
+        "rev": "f9723b00210d7609da77a8152a42fc7656c16b30",
         "type": "github"
       },
       "original": {
